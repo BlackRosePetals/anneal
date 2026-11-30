@@ -57,6 +57,10 @@ class DiffCases:
         self.write("src/b.rs", HEADER_RS)
         self.write("theory/C.lean", HEADER_LEAN)
         self.write("docs/d.md", HEADER_MD)
+        self.write(
+            "site/content/_index.md",
+            "+++\n" + HEADER_PY + 'title = "Anneal"\n+++\n',
+        )
         self.write("skills/x/SKILL.md", "---\nname: x\n---\n")
         self.write("data.json", "{}\n")
         self.commit()
@@ -78,11 +82,18 @@ class DiffCases:
         self.write("src/d.rs", "#![no_std]\n" + HEADER_RS)
         one_line = " ".join(body.replace(" -->", "").split())
         self.write("docs/e.md", "<!-- --> " + one_line + "\n")
+        self.write("site/content/unclosed.md", "+++\n" + HEADER_PY)
+        self.write(
+            "site/content/late.md",
+            '+++\ntitle = "Anneal"\n' + HEADER_PY + "+++\n",
+        )
         self.commit()
         paths = {f["path"] for f in self.findings() if f["check"] == "header"}
         self.assertEqual(paths, {"docs/a.md", "docs/b.md",
                                  "docs/c.md", "src/d.rs",
-                                 "docs/e.md"})
+                                 "docs/e.md",
+                                 "site/content/unclosed.md",
+                                 "site/content/late.md"})
 
     def test_header_year_bound_ignores_commit_dates(self):
         self.write("ci/future.py", HEADER_PY.replace("2026", "2090"))
