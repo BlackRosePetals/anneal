@@ -345,6 +345,7 @@ inputs = [
     "tools/anneal-spec/tests/**",
     "vendor/lean-miri/UPSTREAM_PIN.json",
     "docs/**",
+    "site/**",
     "skills/**",
     ".agents/**",
     ".gemini/**",
@@ -359,30 +360,30 @@ command = ["./ci/run_anneal_check.sh", "ci-tests"]
 
 [[checks]]
 id = "anneal-clippy"
-image = "anneal-tc"
-sandbox = "nested_bwrap"
+image = "anneal-rust"
 runner = "ubuntu-24.04"
-shard_group = "anneal-fast"
+caches = ["anneal-cargo-v1"]
 inputs = [
+  { kind = "cargo_workspace", manifest_path = "Cargo.toml" },
   { kind = "glob", include = [
-    "Cargo.toml",
-    "Cargo.lock",
     "flake.nix",
     "flake.lock",
+    "trusted/root-manifest.sha256",
+    "trusted/cargo-anneal/assets/**",
+    "trusted/cargo-anneal/skills/**",
     "trusted/**",
-    "tests/**",
     "theory/**",
     "correspondence/**",
     "vendor/lean-miri/UPSTREAM_PIN.json",
-    "ci/run_anneal_check.sh",
-    "ci/check_bundle_tree.py",
-  ], exclude = ["target/**"] },
-  { kind = "glob", include = [
     "vendor/minirust/UPSTREAM_PIN.json",
+    "ci/run_anneal_check.sh",
+  ] },
+  { kind = "glob", include = [
     ".cargo", ".cargo/**", ".gitmodules", "rust-toolchain", "rust-toolchain.toml",
   ] },
 ]
 command = ["./ci/run_anneal_check.sh", "clippy"]
+env = { CARGO_HOME = "/cargo-home" }
 
 [[checks]]
 id = "anneal-sandbox-aarch64"
@@ -394,6 +395,8 @@ inputs = [
   { kind = "glob", include = [
     "Cargo.toml",
     "Cargo.lock",
+    "flake.nix",
+    "flake.lock",
     "trusted/**",
     "tests/**",
     "theory/**",
@@ -420,6 +423,7 @@ inputs = [
     "tools/*/target/**",
     "crates/*/target/**",
     "docs/**",
+    "site/**",
     "skills/**",
     ".agents/**",
     ".gemini/**",
@@ -468,6 +472,7 @@ inputs = [
     "tools/*/target/**",
     "crates/*/target/**",
     "docs/**",
+    "site/**",
     "skills/**",
     ".agents/**",
     ".gemini/**",
@@ -490,6 +495,7 @@ inputs = [
     "tools/*/target/**",
     "crates/*/target/**",
     "docs/**",
+    "site/**",
     "skills/**",
     ".agents/**",
     ".gemini/**",
@@ -515,6 +521,7 @@ inputs = [
     "tools/*/target/**",
     "crates/*/target/**",
     "docs/**",
+    "site/**",
     "skills/**",
     ".agents/**",
     ".gemini/**",

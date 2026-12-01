@@ -3196,10 +3196,13 @@ def _default_zerocopy_root(anneal_root):
     env_root = os.environ.get("ANNEAL_ZEROCOPY_ROOT")
     if env_root:
         return Path(env_root)
+    sibling = anneal_root.parent / "zerocopy"
+    if sibling.exists() or sibling.is_symlink():
+        return sibling
     opt_root = Path("/opt/zerocopy-dogfood/zerocopy")
     if opt_root.is_dir():
         return opt_root
-    return anneal_root.parent / "zerocopy"
+    return sibling
 
 
 def main(argv=None):

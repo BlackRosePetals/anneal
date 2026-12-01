@@ -84,15 +84,13 @@ verify_root_tcb_manifest() {
     exit 1
   fi
   sha256sum --check --strict trusted/root-manifest.sha256
-  local root name path
-  for root in .; do
-    for name in .cargo rust-toolchain rust-toolchain.toml .gitmodules; do
-      path="$root/$name"
-      if [[ -e "$path" || -L "$path" ]]; then
-        echo "forbidden root config override: $path" >&2
-        exit 1
-      fi
-    done
+  local name path
+  for name in .cargo rust-toolchain rust-toolchain.toml .gitmodules; do
+    path="./$name"
+    if [[ -e "$path" || -L "$path" ]]; then
+      echo "forbidden root config override: $path" >&2
+      exit 1
+    fi
   done
 }
 
@@ -354,13 +352,22 @@ case "$MODE" in
       --repo-root . --check-lean --check-anchors
     "$PY_BIN" -I -B ./ci/check_phase0_tripwires.py --mode tree
     "$PY_BIN" -I -B -m unittest discover -s ci -p 'test_*.py' -v
+    site_out="$(mktemp -d "${TMPDIR:-/tmp}/anneal-site.XXXXXX")"
+    trap 'rm -rf -- "$site_out"' EXIT
+    (
+      cd site
+      zola check --skip-external-links
+      zola build \
+        --base-url https://google.github.io/anneal \
+        --output-dir "$site_out/site"
+    )
     ;;
 
   clippy)
-    # Runs on `zc-stable-msrv` (which installs `clippy` and
+    # Runs on `anneal-rust` (which installs `clippy` and
     # `wasm32-unknown-unknown`; `anneal-tc` omits them).
     if ! cargo clippy --version >/dev/null 2>&1; then
-      echo "error: cargo clippy is required for mode 'clippy' (run on zc-stable-msrv)" >&2
+      echo "error: cargo clippy is required for mode 'clippy' (run on anneal-rust)" >&2
       exit 1
     fi
     cargo clippy --locked --offline --no-deps \

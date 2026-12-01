@@ -839,15 +839,37 @@ fn live_synthetic_bug_shrink_dedup_bundle_compile_and_telemetry_honesty() {
 #[test]
 fn portable_anneal_root_and_seed_corpus_dir_loader() {
     let real_root = anneal_itree_diff::workspace_anneal_root().expect("live anneal root");
-    let repo_parent = real_root.parent().expect("repo parent");
     assert_eq!(
-        anneal_itree_diff::resolve_anneal_root_with_env(Some(repo_parent), None, None).unwrap(),
+        anneal_itree_diff::resolve_anneal_root_with_env(Some(&real_root), None, None).unwrap(),
         real_root
     );
     assert_eq!(
-        anneal_itree_diff::resolve_anneal_root_with_env(None, Some(repo_parent.as_os_str()), None)
+        anneal_itree_diff::resolve_anneal_root_with_env(None, Some(real_root.as_os_str()), None)
             .unwrap(),
         real_root
+    );
+    // Also verify resolving a parent directory that contains a nested `anneal/`
+    // subtree (monorepo layout compatibility).
+    let nested_tmp = tempfile::tempdir().expect("nested tempdir");
+    let nested_anneal = nested_tmp.path().join("anneal");
+    fs::create_dir_all(nested_anneal.join("trusted/lean")).unwrap();
+    fs::write(nested_anneal.join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();
+    fs::write(nested_anneal.join("trusted/lean/lean-toolchain"), "leanprover/lean4:v4.34.1\n")
+        .unwrap();
+    let expected_nested = fs::canonicalize(&nested_anneal).unwrap();
+    assert_eq!(
+        anneal_itree_diff::resolve_anneal_root_with_env(Some(nested_tmp.path()), None, None)
+            .unwrap(),
+        expected_nested
+    );
+    assert_eq!(
+        anneal_itree_diff::resolve_anneal_root_with_env(
+            None,
+            Some(nested_tmp.path().as_os_str()),
+            None
+        )
+        .unwrap(),
+        expected_nested
     );
     assert!(
         anneal_itree_diff::resolve_anneal_root_with_env(
