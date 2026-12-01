@@ -69,7 +69,7 @@ preserve [`META_PRINCIPLES.md`](META_PRINCIPLES.md),
     leaks or forbidden task markers.
   - *On the frozen commit (before delegating review or pushing):* verify a
     clean tree, commit-message rules and `Agent-authored-by:` trailer per
-    [`authorship-disclosure`](../skills/authorship-disclosure/SKILL.md),
+    [`authorship-disclosure`](https://github.com/google/zerocopy/blob/main/skills/authorship-disclosure/SKILL.md),
     `./ci/check_todo.sh`, policy drift checks in
     [`docs/review-policy-design.md`](docs/review-policy-design.md#drift-checks)
     when editing policy files, and applicable builds, tests, and audits (e.g.
@@ -88,7 +88,7 @@ preserve [`META_PRINCIPLES.md`](META_PRINCIPLES.md),
 - Publish with [`source-control`](skills/source-control/SKILL.md) and follow
   the [merge gates](docs/codex-review.md#merge-gates).
 - Follow the [policy design](docs/review-policy-design.md) and keep
-  [vendored skills](../skills/README.md) unmodified.
+  [vendored skills](https://github.com/google/zerocopy/blob/main/skills/README.md) unmodified.
 
 ## Code Review Rules
 
@@ -393,18 +393,18 @@ For other activities in the
 [task routing table](skills/README.md#task-routing), first read each
 applicable `SKILL.md` in full and its referenced `references/` files.
 Delegated read-only reviewers use only Part I of `change-review`.
-The [Anneal](skills/README.md) and [shared](../skills/README.md) indexes
+The [Anneal](skills/README.md) and [shared](https://github.com/google/zerocopy/blob/main/skills/README.md) indexes
 describe how the skills compose.
 
 **Trivial-edit fast path:** For verified trivial non-policy edits outside
 Pass 2 triggers, the Human review surface, directives, and Rust doctests,
 load only
 [`source-control`](skills/source-control/SKILL.md#format-commit-messages-to-repository-conventions)
-(commit-message section), [`commit-message`](../skills/commit-message/SKILL.md),
-[`authorship-disclosure`](../skills/authorship-disclosure/SKILL.md), and
+(commit-message section), [`commit-message`](https://github.com/google/zerocopy/blob/main/skills/commit-message/SKILL.md),
+[`authorship-disclosure`](https://github.com/google/zerocopy/blob/main/skills/authorship-disclosure/SKILL.md), and
 applicable writing skills
-([`reader-oriented-explanation`](../skills/reader-oriented-explanation/SKILL.md),
-[`clear-writing`](../skills/clear-writing/SKILL.md)). Run deterministic
+([`reader-oriented-explanation`](https://github.com/google/zerocopy/blob/main/skills/reader-oriented-explanation/SKILL.md),
+[`clear-writing`](https://github.com/google/zerocopy/blob/main/skills/clear-writing/SKILL.md)). Run deterministic
 preflight and scoped Pass 1 hygiene and diff checks. Skip refinement and the
 skill table. Record a 3–5 bullet PR-comment or branch-handoff
 [receipt](skills/change-review/SKILL.md#record-the-receipt-and-converge).

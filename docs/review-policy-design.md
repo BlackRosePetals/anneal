@@ -32,7 +32,7 @@ the single repository-wide ownership map:
 
 | File | Sole canonical ownership |
 |---|---|
-| [Root `AGENTS.md`](../../AGENTS.md#documentation) | Repository-wide PR documentation requirement |
+| [Root `AGENTS.md`](https://github.com/google/zerocopy/blob/main/AGENTS.md#documentation) | Repository-wide PR documentation requirement |
 | [`anneal/AGENTS.md`](../AGENTS.md) | Anneal standing rules, deterministic preflight checklist, privacy rule, trivial-edit path, and shared [Code Review Rules](../AGENTS.md#code-review-rules) |
 | [`.gemini/styleguide.md`](../.gemini/styleguide.md) | Role-pure single-turn reviewer mirror of the shared Code Review Rules (zero links, zero author workflow) |
 | [`skills/change-review/SKILL.md`](../skills/change-review/SKILL.md) | Reviewer coverage, isolated probes, and host-constrained reporting (Part I); evidence reuse, risk/structure sizing, delegation, holdouts, pipelining, adjudication, and receipts (Part II) |
@@ -41,7 +41,7 @@ the single repository-wide ownership map:
 | [`docs/codex-review.md`](codex-review.md) | Merge gates (including Gate 2 cross-family review), live ruleset state, read-only `ci/codex_review.py` diagnostics, and re-enablement criteria |
 | [`docs/review-policy-design.md`](review-policy-design.md) | Maintainer architecture contract, drift checks, non-bootstrap self-modification rule, and empirical evaluation methodology |
 | [`docs/rustc-workarounds.md`](rustc-workarounds.md) | Upstream `rustc` workaround tracking: inclusion criteria, code anchors, public/private boundary, evaluation rubric, sub-issue template, and compiler-bump retirement checklist |
-| [`skills/README.md`](../skills/README.md) | Index of Anneal policy skills, author routing table, architecture, `trusted/` commenting and dependency conventions, reference-corpus guidance, and pointer to shared [`../../skills/README.md`](../../skills/README.md) |
+| [`skills/README.md`](../skills/README.md) | Index of Anneal policy skills, author routing table, architecture, `trusted/` commenting and dependency conventions, reference-corpus guidance, and pointer to shared [`../../skills/README.md`](https://github.com/google/zerocopy/blob/main/skills/README.md) |
 
 ### Parity between Code Review Rules and skill hubs
 
@@ -419,7 +419,7 @@ them in production:
   adjudicated defects and embedded clean controls; **keep confirmation cases
   separate from development examples** and **preserve all assigned attempts,
   including failed and incomplete ones** (see
-  [`skill-authorship`](../../skills/skill-authorship/SKILL.md)).
+  [`skill-authorship`](https://github.com/google/zerocopy/blob/main/skills/skill-authorship/SKILL.md)).
 - **Metrics and interpretation guards:** Measure true-positive catch rate and
   misses by severity on seeded Pass 1/Pass 2 and specification defects,
   precision and false-positive rate on clean controls, new defects introduced

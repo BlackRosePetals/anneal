@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/google/zerocopy/main/anneal/docs/images/logo.svg" alt="Anneal logo" width="100%">
+<img src="https://raw.githubusercontent.com/google/anneal/main/docs/images/logo.svg" alt="Anneal logo" width="100%">
 
 <p align="center"><em>logo by <a href="https://www.instagram.com/tinyneonspark">tinyneonspark</a></em></p>
 
@@ -194,8 +194,8 @@ the skill into a project repository with [GitHub CLI][gh-skill], set
 `ANNEAL_REV` to your release tag or source commit:
 
 ```sh
-gh skill install google/zerocopy \
-  anneal/trusted/cargo-anneal/skills/cargo-anneal/SKILL.md \
+gh skill install google/anneal \
+  trusted/cargo-anneal/skills/cargo-anneal/SKILL.md \
   --agent codex --scope project --pin "${ANNEAL_REV:?set the source revision}"
 ```
 
@@ -214,17 +214,17 @@ skills.
 | **[Out-of-Tree Extensibility][extensibility-quickstart]** | Adding project-specific specification models, witness checkers, and rewrite rules outside `trusted/`. |
 | **[Contributor & Architecture Docs][developing-anneal]** | Building from source, repository layout, CI checks, and deep architecture references. |
 
-[alpha-guide]: https://github.com/google/zerocopy/blob/main/anneal/docs/alpha.md
-[developing-anneal]: https://github.com/google/zerocopy/blob/main/anneal/docs/README.md
-[extensibility-quickstart]: https://github.com/google/zerocopy/blob/main/anneal/docs/extensibility-quickstart.md
+[alpha-guide]: https://github.com/google/anneal/blob/main/docs/alpha.md
+[developing-anneal]: https://github.com/google/anneal/blob/main/docs/README.md
+[extensibility-quickstart]: https://github.com/google/anneal/blob/main/docs/extensibility-quickstart.md
 [gh-skill]: https://cli.github.com/manual/gh_skill_install
-[how-anneal-earns-trust]: https://github.com/google/zerocopy/blob/main/anneal/docs/how-anneal-earns-trust.md
-[principles]: https://github.com/google/zerocopy/blob/main/anneal/PRINCIPLES.md
-[proof-scaling-skill]: https://github.com/google/zerocopy/blob/main/anneal/skills/proof-scaling/SKILL.md
-[skills-index]: https://github.com/google/zerocopy/blob/main/anneal/skills/README.md
-[spec-authoring-skill]: https://github.com/google/zerocopy/blob/main/anneal/skills/spec-authoring/SKILL.md
-[threat-model]: https://github.com/google/zerocopy/blob/main/anneal/THREAT_MODEL.md
-[trusted-dir]: https://github.com/google/zerocopy/tree/main/anneal/trusted
+[how-anneal-earns-trust]: https://github.com/google/anneal/blob/main/docs/how-anneal-earns-trust.md
+[principles]: https://github.com/google/anneal/blob/main/PRINCIPLES.md
+[proof-scaling-skill]: https://github.com/google/anneal/blob/main/skills/proof-scaling/SKILL.md
+[skills-index]: https://github.com/google/anneal/blob/main/skills/README.md
+[spec-authoring-skill]: https://github.com/google/anneal/blob/main/skills/spec-authoring/SKILL.md
+[threat-model]: https://github.com/google/anneal/blob/main/THREAT_MODEL.md
+[trusted-dir]: https://github.com/google/anneal/tree/main/trusted
 
 ## Acknowledgments
 
@@ -318,6 +318,30 @@ significant influences are listed here, but this list is far from exhaustive.
   Dreyer, and Deepak Garg's [RefinedC][refinedc] and its Lithium
   separation-logic engine inspired `Anneal.SepAC.RangeSpan`'s deterministic
   non-backtracking `PTree.diffWith` framing rules.
+
+## Security
+
+If you discover a security vulnerability in Anneal, please follow the reporting
+instructions in [`SECURITY.md`](SECURITY.md).
+
+Google's Open Source Software Vulnerability Rewards Program (OSS VRP) rules and
+eligibility criteria are described at
+[https://bughunters.google.com/about/rules/open-source-software-vulnerability-reward-program-rules](https://bughunters.google.com/about/rules/open-source-software-vulnerability-reward-program-rules).
+
+## License
+
+Anneal is distributed under the terms of the 2-Clause BSD license
+([`LICENSE-BSD`](LICENSE-BSD)), the Apache License, Version 2.0
+([`LICENSE-APACHE`](LICENSE-APACHE)), or the MIT license
+([`LICENSE-MIT`](LICENSE-MIT)), at your option (`BSD-2-Clause OR Apache-2.0 OR
+MIT`).
+
+All contributions to Anneal are governed by Google's Contributor License
+Agreement; see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Third-party files under [`vendor/lean-miri/`](vendor/lean-miri/) retain their
+upstream `Apache-2.0 OR MIT` licenses; see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 [Aeneas]: https://arxiv.org/abs/2206.07185
 [Charon]: https://link.springer.com/chapter/10.1007/978-3-031-98685-7_18

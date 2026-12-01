@@ -503,7 +503,7 @@ While [#4013](https://github.com/google/zerocopy/issues/4013) remains open:
   `disabled`.
 - Leave the CI and human-review rulesets enabled: `26220845` (`main`),
   `26220870` (maintenance branches), and `26220859` (tags). Change them only
-  as the `ci-core` cutover in [`ci/README.md`](../../ci/README.md) describes,
+  as the `ci-core` cutover in [`ci/README.md`](https://github.com/google/zerocopy/blob/main/ci/README.md) describes,
   which replaces `26220845` with a required-checks ruleset and a
   human-review ruleset.
 

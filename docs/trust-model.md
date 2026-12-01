@@ -57,7 +57,7 @@ First-party verifier code on which those assertions rely without checked
 evidence belongs in `trusted/`. The build manifests and external toolchain
 inputs are pinned. The repository audit also relies on reviewed enforcement
 code in `ci/` and the
-[`ci-core` check graph](../../ci/checks.toml).
+[`ci-core` check graph](https://github.com/google/zerocopy/blob/main/ci/checks.toml).
 The vendored reference model and its replay support the correspondence audit.
 
 The current workspace divides verification, test, tool, and audit code into
@@ -1106,7 +1106,7 @@ effective TCB.
 ### Merge governance
 
 Merging to `main` requires two checks, `ci-core / gate` and `PR hygiene`, as
-[`ci/README.md`](../../ci/README.md) describes. `ci-core / gate`
+[`ci/README.md`](https://github.com/google/zerocopy/blob/main/ci/README.md) describes. `ci-core / gate`
 requires owner approval, bound to the PR's head SHA, for changes to
 `ci/checks.toml`, check scripts, images, and pins. GitHub reads the caller
 workflows `ci-core-pr.yml` and `ci-core-trusted.yml` from the PR's own tree,

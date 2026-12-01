@@ -10,7 +10,7 @@ those terms. -->
 
 This directory holds the pure-Markdown policy skills specific to the Anneal
 verifier. Shared repository-owned skills and vendored `joshlf/skills` packages
-live in [`../../skills/`](../../skills/README.md), the `cargo-anneal` CLI skill
+live in [`../../skills/`](https://github.com/google/zerocopy/blob/main/skills/README.md), the `cargo-anneal` CLI skill
 lives in
 [`../trusted/cargo-anneal/skills/cargo-anneal/SKILL.md`](../trusted/cargo-anneal/skills/cargo-anneal/SKILL.md),
 and [`../.agents/skills.json`](../.agents/skills.json) exposes all three skill
@@ -28,8 +28,8 @@ rules and the [task routing table](#task-routing) below.
 Anneal's Pass 1 containment applies across all skill roots (see
 [`../AGENTS.md`](../AGENTS.md#code-review-rules)). Provenance and SHA-256
 digests for vendored `joshlf/skills` packages are recorded in
-[`../../skills/README.md`](../../skills/README.md) and
-[`../../skills/vendor-lock.json`](../../skills/vendor-lock.json).
+[`../../skills/README.md`](https://github.com/google/zerocopy/blob/main/skills/README.md) and
+[`../../skills/vendor-lock.json`](https://github.com/google/zerocopy/blob/main/skills/vendor-lock.json).
 
 `cargo anneal skill spec-authoring` and `cargo anneal skill proof-scaling`
 print copies of these two skills bundled in
@@ -47,17 +47,17 @@ spans below are relative to `anneal/`.
 | Activity | Required skills |
 | :--- | :--- |
 | Authoring changes for publication, reviewing code/commits/PRs, or auditing trust boundaries | [`change-review`](change-review/SKILL.md) (delegated reviewers: Part I only), [`trust-review`](trust-review/SKILL.md) |
-| Designing, implementing, refactoring, or reviewing code for comprehension, invariants, or safe evolution | [`robust-code`](../../skills/robust-code/SKILL.md) |
-| Writing, revising, or reviewing technical prose (docs, comments, commits, PRs, issues) | [`reader-oriented-explanation`](../../skills/reader-oriented-explanation/SKILL.md), [`clear-writing`](../../skills/clear-writing/SKILL.md) (writing skills) |
-| Adding, revising, or reviewing explanatory inline (`//`, `--`) or doc (`///`, `//!`, `/--`, `/-!`) comments | [`comment-guidelines`](../../skills/comment-guidelines/SKILL.md), plus writing skills |
-| Structuring commits, commit messages, worker integration, stack locking/rebasing, or PR publication | [`source-control`](source-control/SKILL.md), [`commit-message`](../../skills/commit-message/SKILL.md), [`authorship-disclosure`](../../skills/authorship-disclosure/SKILL.md), plus writing skills |
-| Preparing or updating Git commits, PR descriptions, or externally visible prose | [`authorship-disclosure`](../../skills/authorship-disclosure/SKILL.md) |
-| Designing or redesigning a system, subsystem, semantic model, protocol, or framework end to end | [`architectural-design`](../../skills/architectural-design/SKILL.md), [`model-refinement`](../../skills/model-refinement/SKILL.md), [`swarm-model-refinement`](../../skills/swarm-model-refinement/SKILL.md), plus writing skills |
-| Simplifying or generalizing conceptual models, semantic interfaces, schemas, protocols, or instructions | [`model-refinement`](../../skills/model-refinement/SKILL.md) |
-| Coordinating multi-agent conceptual model refinement across theories, designs, schemas, or instructions | [`swarm-model-refinement`](../../skills/swarm-model-refinement/SKILL.md), [`model-refinement`](../../skills/model-refinement/SKILL.md) |
-| Creating, revising, evaluating, or retiring agent skills or maintainer guidance | [`skill-authorship`](../../skills/skill-authorship/SKILL.md), [`model-refinement`](../../skills/model-refinement/SKILL.md) |
+| Designing, implementing, refactoring, or reviewing code for comprehension, invariants, or safe evolution | [`robust-code`](https://github.com/google/zerocopy/blob/main/skills/robust-code/SKILL.md) |
+| Writing, revising, or reviewing technical prose (docs, comments, commits, PRs, issues) | [`reader-oriented-explanation`](https://github.com/google/zerocopy/blob/main/skills/reader-oriented-explanation/SKILL.md), [`clear-writing`](https://github.com/google/zerocopy/blob/main/skills/clear-writing/SKILL.md) (writing skills) |
+| Adding, revising, or reviewing explanatory inline (`//`, `--`) or doc (`///`, `//!`, `/--`, `/-!`) comments | [`comment-guidelines`](https://github.com/google/zerocopy/blob/main/skills/comment-guidelines/SKILL.md), plus writing skills |
+| Structuring commits, commit messages, worker integration, stack locking/rebasing, or PR publication | [`source-control`](source-control/SKILL.md), [`commit-message`](https://github.com/google/zerocopy/blob/main/skills/commit-message/SKILL.md), [`authorship-disclosure`](https://github.com/google/zerocopy/blob/main/skills/authorship-disclosure/SKILL.md), plus writing skills |
+| Preparing or updating Git commits, PR descriptions, or externally visible prose | [`authorship-disclosure`](https://github.com/google/zerocopy/blob/main/skills/authorship-disclosure/SKILL.md) |
+| Designing or redesigning a system, subsystem, semantic model, protocol, or framework end to end | [`architectural-design`](https://github.com/google/zerocopy/blob/main/skills/architectural-design/SKILL.md), [`model-refinement`](https://github.com/google/zerocopy/blob/main/skills/model-refinement/SKILL.md), [`swarm-model-refinement`](https://github.com/google/zerocopy/blob/main/skills/swarm-model-refinement/SKILL.md), plus writing skills |
+| Simplifying or generalizing conceptual models, semantic interfaces, schemas, protocols, or instructions | [`model-refinement`](https://github.com/google/zerocopy/blob/main/skills/model-refinement/SKILL.md) |
+| Coordinating multi-agent conceptual model refinement across theories, designs, schemas, or instructions | [`swarm-model-refinement`](https://github.com/google/zerocopy/blob/main/skills/swarm-model-refinement/SKILL.md), [`model-refinement`](https://github.com/google/zerocopy/blob/main/skills/model-refinement/SKILL.md) |
+| Creating, revising, evaluating, or retiring agent skills or maintainer guidance | [`skill-authorship`](https://github.com/google/zerocopy/blob/main/skills/skill-authorship/SKILL.md), [`model-refinement`](https://github.com/google/zerocopy/blob/main/skills/model-refinement/SKILL.md) |
 | Verifying Rust, authoring specs, or scaling Lean proofs | [`cargo-anneal`](../trusted/cargo-anneal/skills/cargo-anneal/SKILL.md), [`spec-authoring`](spec-authoring/SKILL.md), [`proof-scaling`](proof-scaling/SKILL.md) |
-| Leading ambiguous efforts, recovering requirements, evaluating architecture, or recovering context | [`tech-lead`](../../skills/tech-lead/SKILL.md), plus writing skills |
+| Leading ambiguous efforts, recovering requirements, evaluating architecture, or recovering context | [`tech-lead`](https://github.com/google/zerocopy/blob/main/skills/tech-lead/SKILL.md), plus writing skills |
 | Multi-round research on Rust/`rustc`/Lean 4 or harvesting findings into the reference corpus (with user approval) | [`reference-research`](https://github.com/google/zerocopy/blob/reference/skills/reference-research/SKILL.md) (`google/zerocopy` `reference` branch; see [Technical reference corpus](#technical-reference-corpus)) |
 
 ## Architecture and trust boundary
@@ -85,7 +85,7 @@ enforcement.
 
 Audit of `trusted/` and its pinned manifests must suffice to check the project
 principles and threat model. All `trusted/` code receives human review. Use
-[`comment-guidelines`](../../skills/comment-guidelines/SKILL.md) and its writing
+[`comment-guidelines`](https://github.com/google/zerocopy/blob/main/skills/comment-guidelines/SKILL.md) and its writing
 skills to give human reviewers explicit rationale, invariants, assumptions,
 and contracts for all `trusted/` code.
 
