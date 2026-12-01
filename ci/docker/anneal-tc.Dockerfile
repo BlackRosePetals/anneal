@@ -151,31 +151,7 @@ RUN mkdir -p /opt/nix-cache /opt/anneal-nix/runtime-libs /opt/anneal-cargo-vendo
     rm -rf /tmp/anneal-seed /tmp/*-out /root/.cargo && \
     chmod -R a+rX /nix /opt/nix-cache /opt/anneal-nix /opt/anneal-cargo-vendor /opt/starnix-ebpf-src
 COPY ci/pins/zerocopy-dogfood.json /tmp/zerocopy-dogfood.json
-RUN python3 -I -B - << 'PY'
-import hashlib, json, pathlib, tarfile, urllib.request
-pin = json.loads(pathlib.Path("/tmp/zerocopy-dogfood.json").read_text())
-rev = pin["revision"]
-want = pin["archive_sha256"]
-url = f"https://github.com/{pin['repository']}/archive/{rev}.tar.gz"
-req = urllib.request.Request(url, headers={"User-Agent": "anneal-ci/1.0"})
-data = urllib.request.urlopen(req, timeout=180).read()
-got = hashlib.sha256(data).hexdigest()
-if got != want:
-    raise SystemExit(f"zerocopy dogfood tarball sha256 mismatch: {got} != {want}")
-tgz = pathlib.Path("/tmp/zerocopy-dogfood.tar.gz")
-tgz.write_bytes(data)
-dst = pathlib.Path("/opt/zerocopy-dogfood")
-dst.mkdir(parents=True, exist_ok=True)
-with tarfile.open(tgz, "r:gz") as tf:
-    prefix = f"zerocopy-{rev}/"
-    for member in tf.getmembers():
-        if not member.name.startswith(prefix):
-            continue
-        rel = member.name[len(prefix):]
-        if not (rel == "zerocopy" or rel.startswith("zerocopy/")):
-            continue
-        member.name = rel
-        tf.extract(member, dst, filter="data")
-tgz.unlink()
-PY
-RUN rm -f /tmp/zerocopy-dogfood.json && chmod -R a+rX /opt/zerocopy-dogfood
+COPY ci/scripts/fetch_zerocopy_dogfood.py /tmp/fetch_zerocopy_dogfood.py
+RUN python3 -I -B /tmp/fetch_zerocopy_dogfood.py /tmp/zerocopy-dogfood.json /opt/zerocopy-dogfood && \
+    rm -f /tmp/zerocopy-dogfood.json /tmp/fetch_zerocopy_dogfood.py && \
+    chmod -R a+rX /opt/zerocopy-dogfood
