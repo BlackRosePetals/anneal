@@ -85,7 +85,7 @@ verify_root_tcb_manifest() {
   fi
   sha256sum --check --strict trusted/root-manifest.sha256
   local root name path
-  for root in . ..; do
+  for root in .; do
     for name in .cargo rust-toolchain rust-toolchain.toml .gitmodules; do
       path="$root/$name"
       if [[ -e "$path" || -L "$path" ]]; then
@@ -642,7 +642,8 @@ case "$MODE" in
     STARNIX_OUT="${SCRATCH_ROOT}/starnix-run"
     rm -rf "$STARNIX_OUT"
     mkdir -p "$STARNIX_OUT"
-    REPO_ROOT="$(cd .. && pwd)"
+    REPO_ROOT="$PWD"
+    ZEROCOPY_ROOT="${ANNEAL_ZEROCOPY_ROOT:-/opt/zerocopy-dogfood/zerocopy}"
     bwrap --unshare-all --die-with-parent --new-session \
       --clearenv --cap-drop ALL --tmpfs / --dev /dev --proc /proc \
       --tmpfs /tmp --dir /tmp/home --chdir "$PWD" \
@@ -682,8 +683,13 @@ case "$MODE" in
       --ro-bind "$REPO_ROOT" "$REPO_ROOT" \
       --ro-bind "$ANNEAL_TEST_INSTALL_ROOT" "$ANNEAL_TEST_INSTALL_ROOT" \
       --ro-bind "$ANNEAL_TEST_TOOLS_ROOT" "$ANNEAL_TEST_TOOLS_ROOT" \
+      --ro-bind-try /opt/zerocopy-dogfood /opt/zerocopy-dogfood \
+      --ro-bind "$ZEROCOPY_ROOT" "$ZEROCOPY_ROOT" \
+      --setenv ANNEAL_ZEROCOPY_ROOT "$ZEROCOPY_ROOT" \
       --bind "$ZC_OUT" "$ZC_OUT" \
       -- /usr/bin/python3 -I -B ci/verify_zerocopy.py \
+      --proofs-dir "$ZEROCOPY_ROOT/proofs" \
+      --src-dir "$ZEROCOPY_ROOT/src" \
       --cli "$ANNEAL_TEST_CARGO_ANNEAL" \
       --capture "$ANNEAL_CAPTURE" \
       --sysroot "$ANNEAL_SYSROOT" \
@@ -747,8 +753,13 @@ case "$MODE" in
       --ro-bind "$ANNEAL_TEST_INSTALL_ROOT" "$ANNEAL_TEST_INSTALL_ROOT" \
       --ro-bind "$ANNEAL_TEST_TOOLS_ROOT" "$ANNEAL_TEST_TOOLS_ROOT" \
       --ro-bind "$SPEC_TARGET" "$SPEC_TARGET" \
+      --ro-bind-try /opt/zerocopy-dogfood /opt/zerocopy-dogfood \
+      --ro-bind "$ZEROCOPY_ROOT" "$ZEROCOPY_ROOT" \
+      --setenv ANNEAL_ZEROCOPY_ROOT "$ZEROCOPY_ROOT" \
       --bind "$SPEC_OUT" "$SPEC_OUT" \
       -- /usr/bin/python3 -I -B ci/verify_anneal_spec_zerocopy.py \
+      --zerocopy-proofs-dir "$ZEROCOPY_ROOT/proofs" \
+      --src-dir "$ZEROCOPY_ROOT/src" \
       --cli "$ANNEAL_TEST_CARGO_ANNEAL" \
       --capture "$ANNEAL_CAPTURE" \
       --sysroot "$ANNEAL_SYSROOT" \

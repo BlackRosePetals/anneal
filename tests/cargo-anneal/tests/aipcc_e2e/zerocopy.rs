@@ -44,7 +44,16 @@ fn verifies_verbatim_zerocopy_usize_metadata_via_bundled_aipcc() {
     fs::write(lean_dir.join("Proof.lean"), AIPCC_TWO_BODY_PROOF).unwrap();
 
     let zc_src =
-        fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src"))
+        fs::canonicalize(
+            std::env::var_os("ANNEAL_ZEROCOPY_ROOT")
+                .map(|r| std::path::PathBuf::from(r).join("src"))
+                .filter(|p| p.is_dir())
+                .or_else(|| {
+                    let opt = std::path::PathBuf::from("/opt/zerocopy-dogfood/zerocopy/src");
+                    opt.is_dir().then_some(opt)
+                })
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src")),
+        )
             .expect("locate unmodified zerocopy/src");
     let request = json!({
         "schema_version": 1,
@@ -148,7 +157,16 @@ fn rejects_invalid_zerocopy_request_scope_cfg_env_and_sources() {
     fs::create_dir_all(&ld).unwrap();
     fs::write(ld.join("Spec.lean"), AIPCC_SPEC).unwrap();
     fs::write(ld.join("Proof.lean"), AIPCC_TWO_BODY_PROOF).unwrap();
-    let zc = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src"))
+    let zc = fs::canonicalize(
+            std::env::var_os("ANNEAL_ZEROCOPY_ROOT")
+                .map(|r| std::path::PathBuf::from(r).join("src"))
+                .filter(|p| p.is_dir())
+                .or_else(|| {
+                    let opt = std::path::PathBuf::from("/opt/zerocopy-dogfood/zerocopy/src");
+                    opt.is_dir().then_some(opt)
+                })
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src")),
+        )
         .unwrap();
     let base = base_req(&zc, &ld);
     let chk = |name: &str, expected: ExpectedFailure<'_>, f: &dyn Fn(&mut Value)| {
@@ -278,7 +296,16 @@ fn rejects_tampered_spec_and_incomplete_proof_on_zerocopy_selected_unit() {
     let dir = TempDir::new().unwrap();
     let ld = dir.path().join("lean");
     fs::create_dir_all(&ld).unwrap();
-    let zc = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src"))
+    let zc = fs::canonicalize(
+            std::env::var_os("ANNEAL_ZEROCOPY_ROOT")
+                .map(|r| std::path::PathBuf::from(r).join("src"))
+                .filter(|p| p.is_dir())
+                .or_else(|| {
+                    let opt = std::path::PathBuf::from("/opt/zerocopy-dogfood/zerocopy/src");
+                    opt.is_dir().then_some(opt)
+                })
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src")),
+        )
         .unwrap();
     let req = base_req(&zc, &ld);
 

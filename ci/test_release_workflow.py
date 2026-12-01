@@ -40,7 +40,6 @@ class ReleaseWorkflowTests(
     @classmethod
     def setUpClass(cls) -> None:
         cls.workflow = load_workflow(WORKFLOWS / "release.yml")
-        cls.preparation = load_workflow(WORKFLOWS / "release-crate-version.yml")
         cls.jobs = cls.workflow["jobs"]
 
 

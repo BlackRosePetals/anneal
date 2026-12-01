@@ -54,9 +54,8 @@ class CheckJobDependenciesTests(unittest.TestCase):
     ) -> subprocess.CompletedProcess[str]:
         with WorkflowRepoFixture(prefix="anneal-job-deps-") as fx:
             root = fx.path("repo")
-            anneal_dir = root / "anneal"
             script_copy = fx.write_executable(
-                "repo/anneal/ci/check_job_dependencies.sh",
+                "repo/ci/check_job_dependencies.sh",
                 SCRIPT.read_text(encoding="utf-8"),
             )
             default_root = {
@@ -71,7 +70,7 @@ class CheckJobDependenciesTests(unittest.TestCase):
             for name, content in (root_workflows if root_workflows is not None else default_root).items():
                 fx.write_file(f"repo/.github/workflows/{name}", content)
             for name, content in (extra_workflows or {}).items():
-                fx.write_file(f"repo/anneal/.github/workflows/{name}", content)
+                fx.write_file(f"repo/.github/workflows/{name}", content)
 
             env = os.environ.copy()
             env.pop("GITHUB_STEP_SUMMARY", None)
@@ -80,7 +79,7 @@ class CheckJobDependenciesTests(unittest.TestCase):
 
             return subprocess.run(
                 [str(script_copy)],
-                cwd=anneal_dir,
+                cwd=root,
                 env=env,
                 capture_output=True,
                 text=True,
@@ -99,7 +98,6 @@ class CheckJobDependenciesTests(unittest.TestCase):
 
     def test_check_actions_includes_ci_core_workflows(self):
         text = CHECK_ACTIONS.read_text(encoding="utf-8")
-        self.assertIn("../.github/workflows/ci-*.yml", text)
         self.assertIn(".github/workflows/*.yml", text)
         self.assertIn(".github/workflows/*.yaml", text)
 
@@ -176,7 +174,7 @@ class CheckJobDependenciesTests(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0, res.stdout)
         self.assertIn("missing dependencies on some jobs: lint", res.stderr)
 
-    def test_missing_all_jobs_succeed_fails_closed(self):
+    def test_workflows_without_all_jobs_succeed_are_skipped_and_invalid_jobs_fail(self):
         for label, wf in (
             ("map_on", "on:\n  pull_request:\njobs:\n  build: {}\n"),
             ("seq_on", "on: [workflow_call]\njobs:\n  build: {}\n"),
@@ -184,9 +182,13 @@ class CheckJobDependenciesTests(unittest.TestCase):
             ("empty_jobs", "on: pull_request\njobs: {}\n"),
         ):
             with self.subTest(case=label):
-                res = self.run_synthetic(extra_workflows={"missing_gate.yml": wf})
-                self.assertNotEqual(res.returncode, 0, res.stdout)
-                self.assertIn("missing required all-jobs-succeed job", res.stderr)
+                res = self.run_synthetic(extra_workflows={"no_gate.yml": wf})
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        bad_jobs = self.run_synthetic(
+            extra_workflows={"bad_jobs.yml": "on: pull_request\njobs: []\n"}
+        )
+        self.assertNotEqual(bad_jobs.returncode, 0, bad_jobs.stdout)
+        self.assertIn("missing or invalid 'jobs' mapping", bad_jobs.stderr)
 
     def test_root_workflow_with_all_jobs_succeed_is_checked(self):
         bad_root_gate = (

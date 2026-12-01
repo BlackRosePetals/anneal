@@ -26,11 +26,11 @@
 //! - [Alpha Guide][alpha]
 //! - [Threat Model][threat-model]
 //!
-//! [readme]: https://github.com/google/zerocopy/blob/main/anneal/README.md
-//! [trust]: https://github.com/google/zerocopy/blob/main/anneal/docs/how-anneal-earns-trust.md
-//! [alpha]: https://github.com/google/zerocopy/blob/main/anneal/docs/alpha.md
+//! [readme]: https://github.com/google/anneal/blob/main/README.md
+//! [trust]: https://github.com/google/anneal/blob/main/docs/how-anneal-earns-trust.md
+//! [alpha]: https://github.com/google/anneal/blob/main/docs/alpha.md
 //! [threat-model]:
-//!   https://github.com/google/zerocopy/blob/main/anneal/THREAT_MODEL.md
+//!   https://github.com/google/anneal/blob/main/THREAT_MODEL.md
 //!
 //! # Internal verification API
 //!

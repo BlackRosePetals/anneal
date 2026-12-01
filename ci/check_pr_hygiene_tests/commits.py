@@ -26,7 +26,7 @@ class CleanChangeCases:
     """Test methods of `CleanChangeTests`."""
 
     def test_clean_change_passes_and_reports_tuple(self):
-        self.write("anneal/ci/helper.py", HEADER_PY + "\n# Short comment.\n"
+        self.write("ci/helper.py", HEADER_PY + "\n# Short comment.\n"
                    + "X = '" + "y" * 120 + "'\n")
         head = self.commit()
         report = self.assert_clean()
@@ -61,7 +61,7 @@ class CleanChangeCases:
         self.assertEqual(code, 2)
 
     def test_text_mode_exit_codes(self):
-        self.write("anneal/ci/bad.py", "X = 1\n")
+        self.write("ci/bad.py", "X = 1\n")
         self.commit()
         res = subprocess.run(
             [sys.executable, "-I", "-B", str(SCRIPT), "--repo",
@@ -69,14 +69,14 @@ class CleanChangeCases:
             capture_output=True, text=True, check=False,
         )
         self.assertEqual(res.returncode, 1)
-        self.assertIn("[header] anneal/ci/bad.py:1", res.stderr)
+        self.assertIn("[header] ci/bad.py:1", res.stderr)
 
 
 class CommitMessageCases:
     """Test methods of `CommitMessageTests`."""
 
     def touch(self) -> None:
-        self.write("anneal/docs/note.md", HEADER_MD + "\nA note.\n")
+        self.write("docs/note.md", HEADER_MD + "\nA note.\n")
 
     def test_long_subject(self):
         self.touch()
@@ -168,7 +168,7 @@ class CommitMessageCases:
         self.assert_clean()
 
     def test_record_separators_and_quoted_paths_in_commits(self):
-        self.write('anneal/docs/odd"name.md', HEADER_MD)
+        self.write('docs/odd"name.md', HEADER_MD)
         self.commit("[ci] Add.\n\nBody with \x1e separator.\n")
         code, report = self.run_check()
         self.assertEqual(code, 1, report)
@@ -176,7 +176,7 @@ class CommitMessageCases:
                             for f in report["findings"]))
 
     def test_bot_like_authors_are_checked_unless_skipped(self):
-        self.write("anneal/Cargo.lock", "# lock\n")
+        self.write("Cargo.lock", "# lock\n")
         long_line = "Updates `x` from 3.23.2 to 3.24.1 " + "word " * 10
         self.commit(f"Bump x.\n\n{long_line}\n", env={
             "GIT_AUTHOR_NAME": "dependabot[bot]",
@@ -194,7 +194,7 @@ class CommitMessageCases:
                             "--expected-author", AUTHOR)
 
     def test_commits_outside_anneal_are_skipped(self):
-        self.write("zerocopy/src/lib.rs", "fn f() {}\n")
+        self.write("vendor/lean-miri/lib.rs", "fn f() {}\n")
         self.commit("not our conventions at all, a very long subject line "
                     "that keeps going.")
         code, report = self.run_check()
@@ -204,7 +204,7 @@ class CommitMessageCases:
     def test_every_commit_in_range_is_checked(self):
         self.touch()
         self.commit()
-        self.write("anneal/docs/note2.md", HEADER_MD + "\nB.\n")
+        self.write("docs/note2.md", HEADER_MD + "\nB.\n")
         self.commit("[ci] Second commit.\n\nBody.\n\n" + TRAILER + "\n")
         self.assert_finding("commit-message", "ends with a period")
 

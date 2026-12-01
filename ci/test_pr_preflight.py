@@ -69,8 +69,8 @@ class TestPrPreflight(unittest.TestCase):
         _git(repo, "init", "-q", "-b", "main")
         _git(repo, "config", "user.name", "Test Engineer")
         _git(repo, "config", "user.email", "engineer@google.com")
-        (repo / "anneal" / "docs").mkdir(parents=True)
-        (repo / "anneal" / ".gemini").mkdir(parents=True)
+        (repo / "docs").mkdir(parents=True)
+        (repo / ".gemini").mkdir(parents=True)
         header = (
             "<!-- Copyright 2026 The Fuchsia Authors\n\n"
             "Licensed under a BSD-style license <LICENSE-BSD>, Apache License, "
@@ -88,13 +88,13 @@ class TestPrPreflight(unittest.TestCase):
             "Rule 1.\n"
             "<!-- code-review-rules:end -->\n"
         )
-        (repo / "anneal" / "AGENTS.md").write_text(
+        (repo / "AGENTS.md").write_text(
             "# Agents\n\n" + crr, encoding="utf-8"
         )
-        (repo / "anneal" / ".gemini" / "styleguide.md").write_text(
+        (repo / ".gemini" / "styleguide.md").write_text(
             "# Style\n\n" + crr, encoding="utf-8"
         )
-        (repo / "anneal" / "docs" / "note.md").write_text(
+        (repo / "docs" / "note.md").write_text(
             header + "# Note\n\nInitial clean paragraph.\n",
             encoding="utf-8",
         )
@@ -116,7 +116,7 @@ class TestPrPreflight(unittest.TestCase):
             repo = self._init_repo(tmp)
             missing_cache = tmp / "no_gh_cache.json"
             _git(repo, "checkout", "-b", "feat/clean")
-            doc_path = repo / "anneal" / "docs" / "note.md"
+            doc_path = repo / "docs" / "note.md"
             extra_lines = "\n".join(
                 f"Paragraph line {i} stays cleanly wrapped." for i in range(20)
             )
@@ -124,7 +124,7 @@ class TestPrPreflight(unittest.TestCase):
                 doc_path.read_text(encoding="utf-8") + "\n" + extra_lines + "\n",
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -150,7 +150,7 @@ class TestPrPreflight(unittest.TestCase):
                     "author": {"login": "bob"},
                     "headRefName": "other-branch",
                     "isDraft": False,
-                    "files": {"nodes": [{"path": "anneal/docs/note.md"}]},
+                    "files": {"nodes": [{"path": "docs/note.md"}]},
                 }
             ]
             rc, rep = pr_preflight.run_preflight(
@@ -222,7 +222,7 @@ class TestPrPreflight(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(repo, "commit", "--amend", "--no-edit")
             rc_ws, rep_ws = pr_preflight.run_preflight(
                 repo_dir=repo,
@@ -242,7 +242,7 @@ class TestPrPreflight(unittest.TestCase):
             repo = self._init_repo(tmp)
             missing_cache = tmp / "no_gh_cache.json"
             _git(repo, "checkout", "-b", "feat/benign")
-            doc_path = repo / "anneal" / "docs" / "note.md"
+            doc_path = repo / "docs" / "note.md"
             doc_path.write_text(
                 doc_path.read_text(encoding="utf-8")
                 + "\nBenign paths: `src/go/parser.rs`, `foo/go/bar`,\n"
@@ -251,7 +251,7 @@ class TestPrPreflight(unittest.TestCase):
                 + "`self.internal.push(x)`.\n",
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -287,7 +287,7 @@ class TestPrPreflight(unittest.TestCase):
             (repo / ".gitattributes").write_text(
                 "*.md -diff\n", encoding="utf-8"
             )
-            doc_path = repo / "anneal" / "docs" / "note.md"
+            doc_path = repo / "docs" / "note.md"
             orig_note = doc_path.read_text(encoding="utf-8")
             doc_path.write_bytes(
                 orig_note.encode("utf-8")
@@ -299,7 +299,7 @@ class TestPrPreflight(unittest.TestCase):
                 + b"conversation" + b"://abc\n"
                 + b"alpha-secret and beta-42 and CUSTOM_TAB_SECRET\n"
             )
-            _git(repo, "add", ".gitattributes", "anneal/docs/note.md")
+            _git(repo, "add", ".gitattributes", "docs/note.md")
             msg_file = tmp / "msg_with_rs.txt"
             msg_file.write_bytes(
                 b"[docs] Intermediate commit\n\n"
@@ -313,7 +313,7 @@ class TestPrPreflight(unittest.TestCase):
             doc_path.write_text(
                 orig_note + "\nClean final line.\n", encoding="utf-8"
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -352,7 +352,7 @@ class TestPrPreflight(unittest.TestCase):
             self.assertIn("public-leak:file_extra_2", checks)
             self.assertIn("public-leak:custom_tab", checks)
             paths = {f.get("path") for f in rep["findings"] if f.get("path")}
-            self.assertIn("anneal/docs/note.md", paths)
+            self.assertIn("docs/note.md", paths)
             self.assertNotIn("fake_header https://" + "b/" + "12345678", paths)
             self.assertTrue(
                 any(
@@ -415,14 +415,14 @@ class TestPrPreflight(unittest.TestCase):
             repo = self._init_repo(tmp)
             missing_cache = tmp / "no_gh_cache.json"
             _git(repo, "checkout", "-b", "feat/multi")
-            doc_path = repo / "anneal" / "docs" / "note.md"
+            doc_path = repo / "docs" / "note.md"
             for idx in (1, 2):
                 doc_path.write_text(
                     doc_path.read_text(encoding="utf-8")
                     + f"\nClean paragraph {idx}.\n",
                     encoding="utf-8",
                 )
-                _git(repo, "add", "anneal/docs/note.md")
+                _git(repo, "add", "docs/note.md")
                 _git(
                     repo,
                     "commit",
@@ -456,12 +456,12 @@ class TestPrPreflight(unittest.TestCase):
             repo = self._init_repo(tmp)
             missing_cache = tmp / "no_gh_cache.json"
             _git(repo, "checkout", "-b", "feat/bad-json")
-            doc_path = repo / "anneal" / "docs" / "note.md"
+            doc_path = repo / "docs" / "note.md"
             doc_path.write_text(
                 doc_path.read_text(encoding="utf-8") + "\nTiny edit.\n",
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -534,7 +534,7 @@ class TestPrPreflight(unittest.TestCase):
             # Add both a plain text file and an empty 0-byte text file:
             # `has_non_text_diff` MUST remain False for both!
             _git(repo, "checkout", "-b", "feat/merge-clean")
-            new_doc = repo / "anneal" / "docs" / "extra.md"
+            new_doc = repo / "docs" / "extra.md"
             new_doc.write_text(
                 "<!-- Copyright 2026 The Fuchsia Authors\n\n"
                 "Licensed under a BSD-style license <LICENSE-BSD>, Apache "
@@ -549,8 +549,8 @@ class TestPrPreflight(unittest.TestCase):
                 "# Extra\n\nClean text addition.\n",
                 encoding="utf-8",
             )
-            (repo / "anneal" / "docs" / ".gitkeep").write_bytes(b"")
-            _git(repo, "add", "anneal/docs/extra.md", "anneal/docs/.gitkeep")
+            (repo / "docs" / ".gitkeep").write_bytes(b"")
+            _git(repo, "add", "docs/extra.md", "docs/.gitkeep")
             _git(
                 repo,
                 "commit",
@@ -587,7 +587,7 @@ class TestPrPreflight(unittest.TestCase):
             self.assertTrue(bin_non_text)
 
             _git(repo, "checkout", "-b", "feat/symlink-diff", "main")
-            os.symlink("anneal/docs/note.md", repo / "note_link")
+            os.symlink("docs/note.md", repo / "note_link")
             _git(repo, "add", "note_link")
             _git(
                 repo,
@@ -602,8 +602,8 @@ class TestPrPreflight(unittest.TestCase):
             self.assertTrue(sym_non_text)
 
             _git(repo, "checkout", "-b", "feat/mode-flip", "main")
-            os.chmod(repo / "anneal" / "docs" / "note.md", 0o755)
-            _git(repo, "add", "anneal/docs/note.md")
+            os.chmod(repo / "docs" / "note.md", 0o755)
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -736,12 +736,12 @@ class TestPrPreflight(unittest.TestCase):
 
             # Multi-commit genuine forward rebase onto disjoint base -> True!
             _git(repo, "checkout", "-b", "feat/multi-rebase", "main")
-            note_p = repo / "anneal" / "docs" / "note.md"
+            note_p = repo / "docs" / "note.md"
             note_p.write_text(
                 note_p.read_text(encoding="utf-8") + "\nCommit one.\n",
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -753,7 +753,7 @@ class TestPrPreflight(unittest.TestCase):
                 note_p.read_text(encoding="utf-8") + "Commit two.\n",
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -824,7 +824,7 @@ class TestPrPreflight(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -845,13 +845,13 @@ class TestPrPreflight(unittest.TestCase):
             tmp = Path(td)
             repo = self._init_repo(tmp)
             _git(repo, "checkout", "-b", "feat/self-scan")
-            dst = repo / "anneal" / "ci" / "pr_preflight.py"
+            dst = repo / "ci" / "pr_preflight.py"
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(
                 Path(pr_preflight.__file__).read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/ci/pr_preflight.py")
+            _git(repo, "add", "ci/pr_preflight.py")
             _git(
                 repo,
                 "commit",
@@ -899,7 +899,7 @@ class TestPrPreflight(unittest.TestCase):
                 "author": {"login": "carol"},
                 "headRefName": "cached-branch",
                 "isDraft": False,
-                "files": {"nodes": [{"path": "anneal/docs/note.md"}]},
+                "files": {"nodes": [{"path": "docs/note.md"}]},
             }
             fresh_cache.write_text(
                 json.dumps({
@@ -928,12 +928,12 @@ class TestPrPreflight(unittest.TestCase):
 
             # Exercise `main()` CLI JSON output wiring from a subdirectory.
             _git(repo, "checkout", "-b", "feat/cli")
-            doc_path = repo / "anneal" / "docs" / "note.md"
+            doc_path = repo / "docs" / "note.md"
             doc_path.write_text(
                 doc_path.read_text(encoding="utf-8") + "\nCLI test line.\n",
                 encoding="utf-8",
             )
-            _git(repo, "add", "anneal/docs/note.md")
+            _git(repo, "add", "docs/note.md")
             _git(
                 repo,
                 "commit",
@@ -947,7 +947,7 @@ class TestPrPreflight(unittest.TestCase):
             ), mock.patch.object(sys, "stdout", buf):
                 rc_cli = pr_preflight.main([
                     "--repo",
-                    str(repo / "anneal"),
+                    str(repo / "docs"),
                     "--base",
                     "main",
                     "--head",
@@ -983,7 +983,7 @@ class TestPrPreflight(unittest.TestCase):
                         "author": {"login": "alice"},
                         "headRefName": "feat/cli",
                         "isDraft": False,
-                        "files": {"nodes": [{"path": "anneal/docs/note.md"}]},
+                        "files": {"nodes": [{"path": "docs/note.md"}]},
                     }],
                 }),
                 encoding="utf-8",

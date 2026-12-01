@@ -23,43 +23,25 @@ from .support import (
 class WorkflowStructureCases:
     """Workflow structure tests of `ReleaseWorkflowTests`."""
 
-    def test_zerocopy_coexistence_and_shared_manual_entry_point(self) -> None:
+    def test_standalone_manual_entry_point(self) -> None:
         events = self.workflow["on"]
-        self.assertEqual(set(events), {"push", "workflow_dispatch"})
+        self.assertEqual(set(events), {"workflow_dispatch"})
         self.assertEqual(self.workflow["permissions"], {})
-        self.assertEqual(events["push"]["branches"], ["main"])
-        self.assertEqual(
-            events["push"]["paths"],
-            ["zerocopy/Cargo.toml", "zerocopy/zerocopy-derive/Cargo.toml"],
-        )
         self.assertNotIn("check-anneal-release", self.jobs)
 
         inputs = events["workflow_dispatch"]["inputs"]
-        self.assertEqual(inputs["project"]["options"], ["zerocopy", "anneal"])
-        self.assertEqual(inputs["project"]["default"], "zerocopy")
+        self.assertEqual(inputs["version"]["required"], "true")
         self.assertEqual(inputs["branch"]["default"], "main")
         self.assertEqual(inputs["commit"]["required"], "false")
         self.assertEqual(inputs["commit"]["default"], "")
-
-        self.assertEqual(
-            set(self.preparation["on"]), {"workflow_dispatch", "workflow_call"}
-        )
-        zerocopy = self.jobs["prepare-zerocopy"]
-        self.assertEqual(
-            zerocopy["uses"], "./.github/workflows/release-crate-version.yml"
-        )
-        self.assertEqual(zerocopy["with"]["version"], "${{ inputs.version }}")
-        self.assertEqual(
-            set(zerocopy["secrets"]), {"GOOGLE_PR_CREATION_BOT_TOKEN"}
-        )
 
         caller = self.jobs["anneal-build-archive"]
         self.assertNotIn("secrets", caller)
         self.assertEqual(caller["permissions"], {"contents": "read"})
         self.assertEqual(
             " ".join(caller["if"].split()),
-            "github.event_name == 'workflow_dispatch' && inputs.project == 'anneal'"
-            " && github.repository == 'google/zerocopy'",
+            "github.event_name == 'workflow_dispatch'"
+            " && github.repository == 'google/anneal'",
         )
 
     def test_five_job_dag_permissions_and_environment_isolation(self) -> None:
@@ -98,9 +80,6 @@ class WorkflowStructureCases:
                     self.assertEqual(job["needs"], expected_needs[name])
                 if name == "anneal-publish-crate":
                     self.assertEqual(job["environment"], "anneal-release")
-                    self.assertNotEqual(
-                        job["environment"], self.jobs["release"]["environment"]
-                    )
                     self.assertEqual(
                         job["concurrency"],
                         {

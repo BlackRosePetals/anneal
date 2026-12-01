@@ -2799,7 +2799,7 @@ class VerifyZerocopyTests(unittest.TestCase):
         # All real repository `zerocopy/proofs/*` units must resolve cleanly
         # when present (`ci-core` `anneal-ci-tests` mounts `zerocopy/proofs/**`
         # without `zerocopy/src/**`).
-        repo_root = Path(__file__).resolve().parents[2]
+        repo_root = Path(__file__).resolve().parents[1]
         if (repo_root / "zerocopy/proofs").is_dir():
             self.assertFalse(
                 (repo_root / "zerocopy/proofs/MANIFEST.json").exists()
@@ -2824,15 +2824,16 @@ class VerifyZerocopyTests(unittest.TestCase):
                 self.assertNotIn("\\", pat)
                 self.assertFalse(pat.startswith("!"))
                 self.assertNotIn("[", pat)
-            co_patterns = {ln.split()[0] for ln in co_lines}
-            self.assertNotIn("/zerocopy/proofs/MANIFEST.json", co_patterns)
-            for required_pat in (
-                "/zerocopy/proofs/*/request.json",
-                "/zerocopy/proofs/*/Spec*.lean",
-                "/zerocopy/proofs/*/Specs/",
-                "/zerocopy/proofs/*/spec_sources.json",
-            ):
-                self.assertIn(required_pat, co_patterns)
+            if (repo_root / "zerocopy/proofs").is_dir():
+                co_patterns = {ln.split()[0] for ln in co_lines}
+                self.assertNotIn("/zerocopy/proofs/MANIFEST.json", co_patterns)
+                for required_pat in (
+                    "/zerocopy/proofs/*/request.json",
+                    "/zerocopy/proofs/*/Spec*.lean",
+                    "/zerocopy/proofs/*/Specs/",
+                    "/zerocopy/proofs/*/spec_sources.json",
+                ):
+                    self.assertIn(required_pat, co_patterns)
 
         if (repo_root / "zerocopy/proofs").is_dir() and (
             repo_root / "zerocopy/src"

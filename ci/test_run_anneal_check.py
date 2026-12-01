@@ -32,7 +32,7 @@ import unittest
 
 
 ANNEAL_ROOT = Path(__file__).resolve().parent.parent
-REPO_ROOT = ANNEAL_ROOT.parent
+REPO_ROOT = ANNEAL_ROOT
 SCRIPT = ANNEAL_ROOT / "ci" / "run_anneal_check.sh"
 PACK_SCRIPT = ANNEAL_ROOT / "ci" / "pack_omnibus_archive.sh"
 CHECK_BUNDLE_TREE = ANNEAL_ROOT / "ci" / "check_bundle_tree.py"
@@ -274,7 +274,7 @@ class OmnibusPackWiringTests(unittest.TestCase):
             if inp.get("kind") == "glob"
             for pat in inp.get("include", [])
         ]
-        self.assertIn("anneal/ci/pack_omnibus_archive.sh", flake_globs)
+        self.assertIn("ci/pack_omnibus_archive.sh", flake_globs)
 
         ci_tests = checks["anneal-ci-tests"]
         ci_tests_globs = [
@@ -283,12 +283,12 @@ class OmnibusPackWiringTests(unittest.TestCase):
             if inp.get("kind") == "glob"
             for pat in inp.get("include", [])
         ]
-        self.assertIn("anneal/**", ci_tests_globs)
+        self.assertIn("ci/**", ci_tests_globs)
         self.assertEqual(
             ci_tests["command"], ["./ci/run_anneal_check.sh", "ci-tests"]
         )
-        self.assertIn("ci/checks.toml", ci_tests_globs)
-        self.assertIn("ci/docker/anneal-tc.Dockerfile", ci_tests_globs)
+        self.assertIn("trusted/**", ci_tests_globs)
+        self.assertIn("tests/**", ci_tests_globs)
 
         self.assertIn("anneal-ws-meta", checks)
         ws_meta = checks["anneal-ws-meta"]
@@ -296,11 +296,8 @@ class OmnibusPackWiringTests(unittest.TestCase):
         self.assertEqual(ws_meta["image"], ws_test["image"])
         self.assertEqual(ws_meta["sandbox"], ws_test["sandbox"])
         self.assertEqual(ws_meta["runner"], ws_test["runner"])
-        self.assertEqual(ws_meta["workdir"], ws_test["workdir"])
-        self.assertEqual(
-            ws_test["inputs"],
-            ws_meta["inputs"] + [{"kind": "glob", "include": ["zerocopy/src/**"]}],
-        )
+        self.assertEqual(ws_meta.get("workdir"), ws_test.get("workdir"))
+        self.assertEqual(ws_test["inputs"], ws_meta["inputs"])
         self.assertEqual(ws_meta["command"], ["./ci/run_anneal_check.sh", "ws-meta"])
 
         dockerfile_text = ANNEAL_TC_DOCKERFILE.read_text(encoding="utf-8")
@@ -1559,21 +1556,21 @@ class DifferentialAdapterParityTests(unittest.TestCase):
         self.assertIn("--expect-capture-source env_anneal_capture", ws_body)
 
         dockerfile = (
-            ANNEAL_ROOT.parent / "ci" / "docker" / "anneal-tc.Dockerfile"
+            REPO_ROOT / "ci" / "docker" / "anneal-tc.Dockerfile"
         ).read_text(encoding="utf-8")
-        self.assertIn("anneal/tests/differential/Cargo.toml", dockerfile)
-        self.assertIn("anneal/tests/differential/src/lib.rs", dockerfile)
+        self.assertIn("tests/differential/Cargo.toml", dockerfile)
+        self.assertIn("tests/differential/src/lib.rs", dockerfile)
         self.assertIn(
-            "anneal/tests/differential/src/bin/anneal-diff.rs", dockerfile
+            "tests/differential/src/bin/anneal-diff.rs", dockerfile
         )
 
         checks = tomllib.loads(
-            (ANNEAL_ROOT.parent / "ci" / "checks.toml").read_text(
+            (REPO_ROOT / "ci" / "checks.toml").read_text(
                 encoding="utf-8"
             )
         )
         tc_ctx = checks["images"]["anneal-tc"]["context"][0]["include"]
-        self.assertIn("anneal/tests/differential/Cargo.toml", tc_ctx)
+        self.assertIn("tests/differential/Cargo.toml", tc_ctx)
         ci_tests_check = next(
             c for c in checks["checks"] if c["id"] == "anneal-ci-tests"
         )
@@ -1582,13 +1579,13 @@ class DifferentialAdapterParityTests(unittest.TestCase):
             for inp in ci_tests_check["inputs"]
             for pat in inp.get("include", [])
         ]
-        self.assertIn("ci/docker/anneal-tc.Dockerfile", ci_tests_globs)
+        self.assertIn("ci/**", ci_tests_globs)
 
-        codeowners = (ANNEAL_ROOT.parent / ".github" / "CODEOWNERS").read_text(
+        codeowners = (REPO_ROOT / ".github" / "CODEOWNERS").read_text(
             encoding="utf-8"
         )
         self.assertIn(
-            "/anneal/tests/differential/Cargo.toml @joshlf @jswrenn @mdittmer",
+            "/tests/differential/Cargo.toml @joshlf @jswrenn @mdittmer",
             codeowners,
         )
 

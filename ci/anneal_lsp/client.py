@@ -202,9 +202,11 @@ def _trusted_bwrap_uids() -> frozenset[int]:
 
 def _is_trusted_bwrap_path(raw: str) -> bool:
     p = Path(raw)
-    if not p.is_absolute() or not p.exists():
+    if not p.is_absolute():
         return False
     try:
+        if not p.exists():
+            return False
         res = p.resolve()
     except OSError:
         return False

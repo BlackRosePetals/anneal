@@ -99,13 +99,13 @@ class RepoTestCase(unittest.TestCase):
         self.repo.mkdir()
         git(self.repo, "init", "-q")
         self.write("AGENTS.md", "Root agent instructions.\n")
-        self.write("anneal/AGENTS.md", HEADER_MD + "\n# Rules\n\n" + CRR)
-        self.write("anneal/.gemini/styleguide.md", "# Style\n\n" + CRR)
-        self.write("anneal/docs/existing.md", HEADER_MD + "\n" + "x" * 100
+        self.write("AGENTS.md", HEADER_MD + "\n# Rules\n\n" + CRR)
+        self.write(".gemini/styleguide.md", "# Style\n\n" + CRR)
+        self.write("docs/existing.md", HEADER_MD + "\n" + "x" * 100
                    + " y\n")
-        self.write("anneal/ci/existing.py", HEADER_PY + "\nVALUE = 1\n")
-        self.write("anneal/ci/legacy.sh", "echo 1\necho 2\necho 3\necho 4\n")
-        self.write("anneal/README.md", "Short readme.\n")
+        self.write("ci/existing.py", HEADER_PY + "\nVALUE = 1\n")
+        self.write("ci/legacy.sh", "echo 1\necho 2\necho 3\necho 4\n")
+        self.write("README.md", "Short readme.\n")
         self.commit("Initial commit")
         git(self.repo, "branch", "base")
 

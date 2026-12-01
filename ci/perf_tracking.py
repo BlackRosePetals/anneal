@@ -2089,7 +2089,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "collect":
         categories = _parse_categories(args.categories)
         anneal_root = args.anneal_root.resolve(strict=True)
-        repo_root = (args.repo_root or anneal_root.parent).resolve(strict=True)
+        repo_root = (args.repo_root or anneal_root).resolve(strict=True)
         modules = (
             [m.strip() for m in args.modules.split(",") if m.strip()]
             if args.modules

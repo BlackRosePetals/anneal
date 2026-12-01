@@ -55,7 +55,7 @@ import time
 from typing import Any, Callable
 
 SCHEMA = "anneal-pr-preflight/v1"
-DEFAULT_REPO_SLUG = "google/zerocopy"
+DEFAULT_REPO_SLUG = "google/anneal"
 DEFAULT_CACHE_MAX_AGE_SEC = 900.0
 DEFAULT_GH_OVERLAP_TIMEOUT_SEC = 5.0
 DEFAULT_GH_OPEN_PR_LIMIT = 500
@@ -1235,7 +1235,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--repo-slug",
         default=DEFAULT_REPO_SLUG,
-        help="GitHub owner/repo slug (default: google/zerocopy).",
+        help="GitHub owner/repo slug (default: google/anneal).",
     )
     p.add_argument(
         "--pr-title",

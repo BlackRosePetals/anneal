@@ -38,19 +38,19 @@ class HarnessAndStagingCases:
                 ["git", "init", "-q", "--initial-branch=main", str(workspace)],
                 check=True,
             )
-            (workspace / "anneal/trusted/cargo-anneal").mkdir(parents=True)
-            (workspace / "anneal/ci").mkdir(parents=True)
+            (workspace / "trusted/cargo-anneal").mkdir(parents=True)
+            (workspace / "ci").mkdir(parents=True)
             (workspace / ".github").mkdir(parents=True)
             for rel in (
-                "anneal/trusted/cargo-anneal/Cargo.toml",
-                "anneal/Cargo.lock",
+                "trusted/cargo-anneal/Cargo.toml",
+                "Cargo.lock",
             ):
                 (workspace / rel).write_bytes((repo_root / rel).read_bytes())
             # Commit `c_old` has a broken/older `alpha_release.py` and
             # `check_non_stable_version.sh` that always fail if executed.
             for script_rel in (
-                "anneal/ci/alpha_release.py",
-                "anneal/ci/check_non_stable_version.sh",
+                "ci/alpha_release.py",
+                "ci/check_non_stable_version.sh",
             ):
                 bad_script = workspace / script_rel
                 bad_script.write_text("#!/usr/bin/env bash\nexit 77\n", encoding="utf-8")
@@ -77,8 +77,8 @@ class HarnessAndStagingCases:
             # Commit `github_sha` (`HEAD` of `workspace`) installs the current
             # release harness scripts on `main`.
             for rel in (
-                "anneal/ci/alpha_release.py",
-                "anneal/ci/check_non_stable_version.sh",
+                "ci/alpha_release.py",
+                "ci/check_non_stable_version.sh",
                 ".github/release_notes.py",
             ):
                 dst = workspace / rel
@@ -140,7 +140,7 @@ class HarnessAndStagingCases:
                     "python3",
                     "-I",
                     "-B",
-                    str(workspace / "anneal/ci/alpha_release.py"),
+                    str(workspace / "ci/alpha_release.py"),
                     "stamp",
                     "--repo",
                     str(target_src),
@@ -185,7 +185,7 @@ class HarnessAndStagingCases:
             'python3 -I -B .github/release_notes.py --tag "$RELEASE_TAG"',
             notes_step["run"],
         )
-        self.assertIn('--target "$RELEASE_COMMIT" --path anneal', notes_step["run"])
+        self.assertIn('--target "$RELEASE_COMMIT" --path .', notes_step["run"])
         [gh_rel_step] = [
             s for s in announcement["steps"] if s.get("uses") == PUBLISH_ACTION
         ]
@@ -198,26 +198,6 @@ class HarnessAndStagingCases:
             },
         )
         self.assertEqual(gh_rel_step["env"], {"GH_TOKEN": "${{ github.token }}"})
-
-        zerocopy = self.jobs["release"]
-        [zerocopy_publish] = [
-            step for step in zerocopy["steps"] if step.get("uses") == PUBLISH_ACTION
-        ]
-        self.assertEqual(zerocopy["needs"], "check-version")
-        self.assertEqual(zerocopy["environment"], "release")
-        self.assertEqual(
-            zerocopy["env"]["RELEASE_TAG"],
-            "v${{ needs.check-version.outputs.version }}",
-        )
-        self.assertEqual(
-            zerocopy_publish["with"],
-            {
-                "tag": "${{ env.RELEASE_TAG }}",
-                "commit": "${{ github.sha }}",
-                "notes-file": "${{ runner.temp }}/release-notes.md",
-            },
-        )
-        self.assertEqual(zerocopy_publish["env"], {"GH_TOKEN": "${{ github.token }}"})
 
     def test_host_archive_draft_staging_and_digest_verification_simulation(self) -> None:
         host_job = self.jobs["anneal-host-archive"]

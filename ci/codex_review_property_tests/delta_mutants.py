@@ -825,17 +825,17 @@ class DeltaMutationPropertyCases:
         # Protected prefixes, suffixes, dot-paths, TCB, CODEOWNERS, and CI
         # scripts are all rejected unconditionally.
         for prot_path in (
-            "anneal/trusted/lean/Trusted/MirSemantics/Boundary.lean",
+            "trusted/lean/Trusted/MirSemantics/Boundary.lean",
             "zerocopy/zerocopy-derive/src/lib.rs",
-            "zerocopy/proofs/01_usize_pointer_metadata/Spec.lean",
-            "anneal/correspondence/Anneal/MiniRust/Foo.lean",
-            "anneal/ci/run_anneal_check.sh",
-            "anneal/ci/pack_omnibus_archive.sh",
-            "anneal/ci/prebuild_bundled_oleans.py",
+            "correspondence/Anneal/MirCorrespondenceProof.lean",
+            "correspondence/Anneal/MiniRust/Foo.lean",
+            "ci/run_anneal_check.sh",
+            "ci/pack_omnibus_archive.sh",
+            "ci/prebuild_bundled_oleans.py",
             "githooks/pre-push",
             "tools/doc.sh",
-            "exocrate/x/helper.py",
-            "exocrate/x/.hidden.txt",
+            "theory/x/helper.py",
+            "theory/x/.hidden.txt",
             "vendor/foo/src/lib.rs",
         ):
             p_fb = _make_file(prot_path, lines40)

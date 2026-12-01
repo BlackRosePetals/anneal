@@ -454,15 +454,13 @@ class Gate2DeltaTransportTests(unittest.TestCase):
             "Cargo.lock", "anneal/Cargo.lock", "flake.lock",
             "zerocopy/zerocopy-derive/src/lib.rs",
             "zerocopy-derive/src/lib.rs",
-            "zerocopy/proofs/01_usize_pointer_metadata/Spec.lean",
-            "zerocopy/proofs/01_usize_pointer_metadata/SpecExtra.lean",
-            "zerocopy/proofs/01_usize_pointer_metadata/Specs/Foo.lean",
-            "zerocopy/proofs/01_usize_pointer_metadata/request.json",
-            "zerocopy/proofs/01_usize_pointer_metadata/spec_sources.json",
-            "anneal/correspondence/Anneal/MiniRust/Foo.lean",
-            "anneal/correspondence/Anneal/MiniRustProof.lean",
-            "anneal/correspondence/Anneal/MirCorrespondence/ProfileV2.lean",
-            "anneal/correspondence/Anneal/MirCorrespondenceProof.lean",
+            "tools/anneal-spec/tests/foo.spec-kernel.golden",
+            "tools/anneal-spec/tests/foo.spec-surface.golden.json",
+            "tools/anneal-spec/tests/spec-surface.golden.json",
+            "correspondence/Anneal/MiniRust/Foo.lean",
+            "correspondence/Anneal/MiniRustProof.lean",
+            "correspondence/Anneal/MirCorrespondence/ProfileV2.lean",
+            "correspondence/Anneal/MirCorrespondenceProof.lean",
             "githooks/pre-push",
             "zerocopy/cargo.sh", "cargo.sh", "zerocopy/win-cargo.bat",
             "tools/cargo-zerocopy/src/main.rs",
@@ -1106,27 +1104,27 @@ class Gate2DeltaTransportTests(unittest.TestCase):
         # Live repo CODEOWNERS and `ci/checks.toml` classifications.
         self.assertEqual(
             codex_review._min_path_risk_tier(
-                "zerocopy/proofs/01_usize_pointer_metadata/Spec.lean",
+                "correspondence/Anneal/MirCorrespondenceProof.lean",
             ),
             "tier2",
         )
         self.assertEqual(
             codex_review._min_path_risk_tier(
-                "zerocopy/proofs/01_usize_pointer_metadata/Proof.lean",
+                "correspondence/Anneal/MirCorrespondence/Helper.lean",
             ),
             "tier1_code",
         )
         self.assertEqual(
             codex_review._min_path_risk_tier(
-                "anneal/correspondence/Anneal/MiniRust/Foo.lean",
+                "correspondence/Anneal/MiniRust/Foo.lean",
             ),
             "tier2",
         )
         for cache_lock in (
-            "anneal/tools/anneal-spec/Cargo.lock",
-            "anneal/tools/anneal-scaffold/Cargo.lock",
-            "anneal/tools/anneal-cpp/Cargo.lock",
-            "exocrate/Cargo.lock",
+            "tools/anneal-spec/Cargo.lock",
+            "tools/anneal-scaffold/Cargo.lock",
+            "tools/anneal-cpp/Cargo.lock",
+            "crates/exocrate/Cargo.lock",
             "tools/anneal-mir-eval/Cargo.lock",
         ):
             with self.subTest(cache_lock=cache_lock):
@@ -1255,16 +1253,16 @@ class Gate2DeltaTransportTests(unittest.TestCase):
         a1_adv, d1_adv = self._pair("tier1_code", d_mb=self.D_BASE)
         a2_adv, d2_adv = self._pair("tier2a_core_tcb", d_mb=self.D_BASE)
         for path in (
-            "anneal/trusted/lean/Trusted/MirSemantics/Boundary.lean",
-            "anneal/trusted/correspondence/Trusted/Correspondence.lean",
-            "anneal/trusted/rustc-capture/src/lib.rs",
-            "anneal/trusted/cargo-anneal/src/cli.rs",
+            "trusted/lean/Trusted/MirSemantics/Boundary.lean",
+            "trusted/correspondence/Trusted/Correspondence.lean",
+            "trusted/rustc-capture/src/lib.rs",
+            "trusted/cargo-anneal/src/cli.rs",
             "zerocopy/zerocopy-derive/src/lib.rs",
-            "zerocopy/proofs/01_usize_pointer_metadata/Spec.lean",
-            "anneal/correspondence/Anneal/MiniRust/Foo.lean",
-            "anneal/ci/run_anneal_check.sh",
-            "anneal/ci/pack_omnibus_archive.sh",
-            "anneal/ci/prebuild_bundled_oleans.py",
+            "correspondence/Anneal/MirCorrespondenceProof.lean",
+            "correspondence/Anneal/MiniRust/Foo.lean",
+            "ci/run_anneal_check.sh",
+            "ci/pack_omnibus_archive.sh",
+            "ci/prebuild_bundled_oleans.py",
             "githooks/pre-push",
             "tools/doc.sh",
         ):

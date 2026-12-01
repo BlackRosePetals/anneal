@@ -18,22 +18,22 @@ import subprocess
 from typing import Protocol
 
 
-TRIPWIRES_REL = "anneal/trusted/rustc-capture/src/tripwires.rs"
-TRUSTED_DIR_REL = "anneal/trusted"
-MIR_SEMANTICS_DIR_REL = "anneal/trusted/lean/Trusted/MirSemantics"
-LEAN_MIR_SEMANTICS_ROOT_REL = "anneal/trusted/lean/Trusted/MirSemantics.lean"
+TRIPWIRES_REL = "trusted/rustc-capture/src/tripwires.rs"
+TRUSTED_DIR_REL = "trusted"
+MIR_SEMANTICS_DIR_REL = "trusted/lean/Trusted/MirSemantics"
+LEAN_MIR_SEMANTICS_ROOT_REL = "trusted/lean/Trusted/MirSemantics.lean"
 PRUNE_DIRS = frozenset({".git", ".lake", "target"})
 VALID_BUG_STATUSES = frozenset({"needs_human_review", "open", "triaged", "mitigated_phase0", "fixed"})
 BUG_ID_RE = re.compile(r"^(?:ITREE|DIFF|RT|LMIRI|MINIRUST)-[A-Z][A-Z0-9_]*-[0-9a-f]{12}$")
 BUG_ID_INNER_RE = re.compile(r"\b(?:ITREE|DIFF|RT|LMIRI|MINIRUST)-[A-Z][A-Z0-9_]*-[0-9a-f]{12}\b")
-PUBLIC_ISSUE_URL_RE = re.compile(r"^https://github\.com/google/zerocopy/issues/[1-9][0-9]*$")
+PUBLIC_ISSUE_URL_RE = re.compile(r"^https://github\.com/google/(?:anneal|zerocopy)/issues/[1-9][0-9]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 REGRESSION_TEST_RE = re.compile(
-    r"^((?:anneal/tests/[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.rs"
-    r"|anneal/ci/test_[A-Za-z0-9_]+\.py))::([A-Za-z_][A-Za-z0-9_]*)$"
+    r"^((?:(?:anneal/)?tests/[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.rs"
+    r"|(?:anneal/)?ci/test_[A-Za-z0-9_]+\.py))::([A-Za-z_][A-Za-z0-9_]*)$"
 )
 PHASE0_TEST_FILE_RE = re.compile(
-    r"^anneal/tests/(?:rustc-capture|itree_diff)/tests/"
+    r"^tests/(?:rustc-capture|itree_diff)/tests/"
     r"[A-Za-z0-9_-]*?(?:tripwire|phase0)[A-Za-z0-9_-]*(?:\.rs|/main\.rs)$"
 )
 
@@ -112,14 +112,14 @@ def git_changed_files(repo_root: Path, base: str, head: str | None) -> list[str]
 
 
 def find_repo_root(explicit: Path | None) -> Path:
-    """Locate the repository root containing `anneal/`."""
+    """Locate the Anneal repository root."""
     if explicit is not None:
         return explicit.resolve()
     for base in (Path.cwd(), Path(__file__).resolve()):
         for cand in (base, *base.parents):
             if (cand / TRIPWIRES_REL).is_file():
                 return cand
-    raise RuntimeError("unable to locate repository root containing anneal/")
+    raise RuntimeError("unable to locate Anneal repository root")
 
 
 def _is_boundary_escape(rel_path: str) -> bool:

@@ -288,7 +288,16 @@ fn run_request(dir: &Path, name: &str, request: &Value) -> VerifyOutcome {
 
 fn zerocopy_request(lean_dir: &Path, root: &str) -> Value {
     let zc_src =
-        fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src"))
+        fs::canonicalize(
+            std::env::var_os("ANNEAL_ZEROCOPY_ROOT")
+                .map(|r| std::path::PathBuf::from(r).join("src"))
+                .filter(|p| p.is_dir())
+                .or_else(|| {
+                    let opt = std::path::PathBuf::from("/opt/zerocopy-dogfood/zerocopy/src");
+                    opt.is_dir().then_some(opt)
+                })
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src")),
+        )
             .expect("locate unmodified zerocopy/src");
     json!({
         "schema_version": 1,

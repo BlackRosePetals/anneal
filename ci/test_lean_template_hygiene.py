@@ -16,21 +16,20 @@ import tomllib
 import unittest
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECKS_TOML = REPO_ROOT / "ci" / "checks.toml"
 LEAN_SCAN_DIRS = (
-    REPO_ROOT / "anneal" / "theory",
-    REPO_ROOT / "anneal" / "correspondence",
-    REPO_ROOT / "anneal" / "tools" / "anneal-spec" / "tests",
-    REPO_ROOT / "zerocopy" / "proofs",
+    REPO_ROOT / "theory",
+    REPO_ROOT / "correspondence",
+    REPO_ROOT / "tools" / "anneal-spec" / "tests",
 )
 RUST_INIT_TEMPLATE = (
-    REPO_ROOT / "anneal" / "trusted" / "cargo-anneal" / "src" / "init.rs"
+    REPO_ROOT / "trusted" / "cargo-anneal" / "src" / "init.rs"
 )
 RUST_INIT_ASSETS_DIR = (
-    REPO_ROOT / "anneal" / "trusted" / "cargo-anneal" / "assets"
+    REPO_ROOT / "trusted" / "cargo-anneal" / "assets"
 )
-PYTHON_SCAFFOLD_TEMPLATE = REPO_ROOT / "anneal" / "ci" / "anneal_scaffold.py"
+PYTHON_SCAFFOLD_TEMPLATE = REPO_ROOT / "ci" / "anneal_scaffold.py"
 
 FORBIDDEN_TOKEN_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:sorry|admit|sorryAx)(?![A-Za-z0-9_'])"
@@ -1322,7 +1321,13 @@ class LeanTemplateHygieneTests(unittest.TestCase):
             if inp.get("kind") == "glob"
             for pat in inp.get("include", [])
         }
-        for required in ("anneal/**", "zerocopy/proofs/**", "ci/checks.toml"):
+        for required in (
+            "theory/**",
+            "correspondence/**",
+            "tools/anneal-spec/tests/**",
+            "trusted/**",
+            "ci/**",
+        ):
             self.assertIn(required, includes)
 
     def test_rust_hex_and_unicode_escapes_decoded_and_malformed_rejected(self):

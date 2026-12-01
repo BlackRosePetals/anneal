@@ -35,10 +35,8 @@ class MountedTreeCases:
             for pat in inp.get("include", [])
         }
         for required in (
-            ".github/workflows/*.yml",
-            ".github/workflows/*.yaml",
-            ".github/actions/**",
-            "ci/checks.toml",
+            ".github/**",
+            "ci/**",
         ):
             self.assertIn(required, includes)
 

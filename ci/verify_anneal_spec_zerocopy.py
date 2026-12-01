@@ -1021,7 +1021,13 @@ def run_suite(arguments, work_dir):
 
 def main(argv=None):
     anneal_root = Path(__file__).resolve().parents[1]
-    repo_root = anneal_root.parent
+    env_zc = os.environ.get("ANNEAL_ZEROCOPY_ROOT")
+    if env_zc:
+        repo_root = Path(env_zc).parent
+    elif Path("/opt/zerocopy-dogfood/zerocopy").is_dir():
+        repo_root = Path("/opt/zerocopy-dogfood")
+    else:
+        repo_root = anneal_root.parent
     spec_root = anneal_root / "tools/anneal-spec"
 
     parser = argparse.ArgumentParser(description=__doc__)

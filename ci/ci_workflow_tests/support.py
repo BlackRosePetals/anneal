@@ -23,7 +23,7 @@ from workflow_yaml import load_workflow_yaml
 
 SOURCE = Path(__file__).resolve().parent.parent
 ANNEAL_ROOT = SOURCE.parent
-REPO_ROOT = ANNEAL_ROOT.parent
+REPO_ROOT = ANNEAL_ROOT
 
 
 def extract_bash_function(script_text: str, func_name: str) -> str:

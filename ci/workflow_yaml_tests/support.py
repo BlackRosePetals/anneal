@@ -22,7 +22,7 @@ import yaml
 from workflow_yaml import load_workflow_yaml
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 ACTIONS_DIR = REPO_ROOT / ".github" / "actions"
 PUBLISH_ACTION = ACTIONS_DIR / "publish-github-release" / "action.yml"
@@ -77,23 +77,6 @@ PINNED_DOWNLOAD_STEPS = {
     ): (
         "d25c93beecbe469c99c0fff9b5b234cb3a23501525226a0d78de5c782900307a",
         "GitHub Environments API metadata query: pipes JSON solely to jq -e.",
-    ),
-    (
-        ".github/workflows/roll-pinned-toolchain-versions.yml",
-        "root.jobs.roll_semver_baseline.steps",
-        "id:advance",
-    ): (
-        "5c890feccac8eec866a2f2ab74e5eae2b80bfb5595136efdcea1aad1cbd6ab73",
-        "crates.io sparse index JSON query: parses semver and cksum via jq.",
-    ),
-    (
-        ".github/workflows/roll-pinned-toolchain-versions.yml",
-        "root.jobs.roll_kani.steps",
-        "index:1",
-    ): (
-        "1d987fe451dfa0e995fcd4eed4755f83aced2cb933012cea156865ae99199899",
-        "Pin-hash computation: hashes $KANI_BUNDLE_TMP via sha256sum to "
-        "write ci/pins/kani-pin.toml and removes it without unpacking.",
     ),
 }
 

@@ -83,10 +83,9 @@ class CiCoreWorkflowCases:
         # required checks.
         self.assertEqual(tcb_cfg.get("non_tcb_workflows", []), [])
         for exec_glob in (
-            "anneal/ci/**",
+            "ci/*.py",
+            "ci/*.sh",
             "ci/scripts/**",
-            "zerocopy/cargo.sh",
-            "zerocopy/ci/**",
         ):
             self.assertIn(exec_glob, tcb_cfg["extra_executable_paths"])
         self.assertEqual(
@@ -101,15 +100,14 @@ class CiCoreWorkflowCases:
         for owner_rule in (
             "/.github/**",
             "/ci/**",
-            "/zerocopy/cargo.sh",
             "/tools/**",
-            "/anneal/ci/**",
-            "/anneal/flake.nix",
-            "/anneal/flake.lock",
-            "/anneal/Cargo.toml",
-            "/anneal/Cargo.lock",
-            "/anneal/trusted/**",
-            "/anneal/vendor/lean-miri/UPSTREAM_PIN.json",
+            "/crates/**",
+            "/flake.nix",
+            "/flake.lock",
+            "/Cargo.toml",
+            "/Cargo.lock",
+            "/trusted/**",
+            "/vendor/lean-miri/UPSTREAM_PIN.json",
         ):
             self.assertIn(owner_rule, self.codeowners)
 
@@ -170,11 +168,11 @@ class CiCoreWorkflowCases:
         for entry in miri_cache["inputs"]:
             miri_inputs.update(entry.get("include", ()))
         for key_file in (
-            "anneal/flake.nix",
-            "anneal/flake.lock",
-            "anneal/trusted/lean/lean-toolchain",
-            "anneal/trusted/lean/foundation-lock.json",
-            "anneal/vendor/lean-miri/UPSTREAM_PIN.json",
+            "flake.nix",
+            "flake.lock",
+            "trusted/lean/lean-toolchain",
+            "trusted/lean/foundation-lock.json",
+            "vendor/lean-miri/UPSTREAM_PIN.json",
         ):
             self.assertIn(key_file, miri_inputs)
 

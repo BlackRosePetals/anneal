@@ -74,21 +74,6 @@ class PinnedDownloadCases:
         self.assertIn('"$environment_api"', env_run)
         self.assertIn("| jq -e", env_run)
 
-        roller_doc = docs_by_rel[
-            ".github/workflows/roll-pinned-toolchain-versions.yml"
-        ]
-        semver_run = roller_doc["jobs"]["roll_semver_baseline"]["steps"][1][
-            "run"
-        ]
-        self.assertIn("https://index.crates.io/ze/ro/zerocopy", semver_run)
-        self.assertIn("jq -rs", semver_run)
-        kani_run = roller_doc["jobs"]["roll_kani"]["steps"][1]["run"]
-        self.assertIn(
-            'KANI_BUNDLE_SHA="$(sha256sum "$KANI_BUNDLE_TMP"', kani_run
-        )
-        self.assertIn('rm -f "$KANI_BUNDLE_TMP"', kani_run)
-        self.assertNotIn("tar ", kani_run)
-
         # The cases below pin the retired `install-yq` action as a fixture.
         self.enterContext(
             mock.patch.dict(PINNED_DOWNLOAD_STEPS, YQ_ACTION_FIXTURE_PIN)
@@ -164,9 +149,6 @@ class PinnedDownloadCases:
         # Any modification to a pinned step's `run:`, `env:`, `shell:`,
         # `working-directory:`, `if:`, job `env:`, top `env:`, or action
         # `inputs:` fails closed.
-        roller_text = (
-            WORKFLOWS_DIR / "roll-pinned-toolchain-versions.yml"
-        ).read_text(encoding="utf-8")
         rel_text = (WORKFLOWS_DIR / "release.yml").read_text(encoding="utf-8")
         yq_mutations = (
             (
@@ -208,16 +190,6 @@ class PinnedDownloadCases:
                 YQ_ACTION_FIXTURE_REL,
             ),
             (
-                "roller_kani_unpack",
-                roller_text,
-                roller_text.replace(
-                    'rm -f "$KANI_BUNDLE_TMP"',
-                    'tar -xzf "$KANI_BUNDLE_TMP"\n'
-                    '            rm -f "$KANI_BUNDLE_TMP"',
-                ),
-                ".github/workflows/roll-pinned-toolchain-versions.yml",
-            ),
-            (
                 "release_job_env_changed",
                 rel_text,
                 rel_text.replace(
@@ -227,13 +199,13 @@ class PinnedDownloadCases:
                 ".github/workflows/release.yml",
             ),
             (
-                "roller_top_env_changed",
-                roller_text,
-                roller_text.replace(
-                    "CARGO_ZEROCOPY_AUTO_INSTALL_TOOLCHAIN: 1",
-                    "CARGO_ZEROCOPY_AUTO_INSTALL_TOOLCHAIN: 0",
+                "release_top_env_added",
+                rel_text,
+                rel_text.replace(
+                    "jobs:\n",
+                    "env:\n  OVERRIDE: 1\njobs:\n",
                 ),
-                ".github/workflows/roll-pinned-toolchain-versions.yml",
+                ".github/workflows/release.yml",
             ),
             (
                 "release_job_defaults_added",
@@ -255,13 +227,13 @@ class PinnedDownloadCases:
                 ".github/workflows/release.yml",
             ),
             (
-                "roller_job_container_added",
-                roller_text,
-                roller_text.replace(
-                    "  roll_kani:\n",
-                    "  roll_kani:\n    container: ubuntu:latest\n",
+                "release_job_container_added",
+                rel_text,
+                rel_text.replace(
+                    "  anneal-build-archive:\n",
+                    "  anneal-build-archive:\n    container: ubuntu:latest\n",
                 ),
-                ".github/workflows/roll-pinned-toolchain-versions.yml",
+                ".github/workflows/release.yml",
             ),
         )
         for m_label, orig_text, m_text, m_rel in yq_mutations:

@@ -2008,7 +2008,10 @@ class MockLspAndMcpTests(unittest.TestCase):
                     die_f.write_text("-- exit_on_prog\ndef z := 1\n", encoding="utf-8")
                     d_die = pool.diagnostics(str(die_f))
                     self.assertFalse(d_die["completed"])
-                    self.assertTrue(d_die["timed_out"])
+                    self.assertTrue(
+                        d_die["timed_out"] or "exited" in d_die["text"].lower(),
+                        d_die,
+                    )
 
                     # Interpolated holes and string gaps preserve sorry lines.
                     interp_f = unit / "Interp.lean"

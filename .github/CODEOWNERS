@@ -1,0 +1,41 @@
+# Copyright 2026 The Fuchsia Authors
+#
+# Licensed under a BSD-style license <LICENSE-BSD>, Apache License, Version 2.0
+# <LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0>, or the MIT
+# license <LICENSE-MIT or https://opensource.org/licenses/MIT>, at your option.
+# This file may not be copied, modified, or distributed except according to
+# those terms.
+
+# Consumer-TCB and CI configuration ownership enforced by `ci-core` and GitHub
+# branch rulesets. Keep all rules free of backslashes, negations, and character
+# classes so static last-match-wins verification remains exact.
+
+/.github/** @joshlf @jswrenn @mdittmer
+/ci/** @joshlf @jswrenn @mdittmer
+/flake.nix @joshlf @jswrenn @mdittmer
+/flake.lock @joshlf @jswrenn @mdittmer
+/Cargo.toml @joshlf @jswrenn @mdittmer
+/Cargo.lock @joshlf @jswrenn @mdittmer
+/trusted/** @joshlf @jswrenn @mdittmer
+/tests/testkit/Cargo.toml @joshlf @jswrenn @mdittmer
+/tests/audit/Cargo.toml @joshlf @jswrenn @mdittmer
+/tests/cargo-anneal/Cargo.toml @joshlf @jswrenn @mdittmer
+/tests/differential/Cargo.toml @joshlf @jswrenn @mdittmer
+/tests/rustc-capture/Cargo.toml @joshlf @jswrenn @mdittmer
+/tests/itree_diff/Cargo.toml @joshlf @jswrenn @mdittmer
+/tests/cargo-anneal/tests/fixtures/starnix/source.json @joshlf @jswrenn @mdittmer
+/correspondence/Anneal/MiniRust/ @joshlf @jswrenn @mdittmer
+/correspondence/Anneal/MiniRustProof.lean @joshlf @jswrenn @mdittmer
+/correspondence/Anneal/MirCorrespondence/ProfileV2*.lean @joshlf @jswrenn @mdittmer
+/correspondence/Anneal/MirCorrespondenceProof.lean @joshlf @jswrenn @mdittmer
+/vendor/lean-miri/UPSTREAM_PIN.json @joshlf @jswrenn @mdittmer
+/vendor/minirust/UPSTREAM_PIN.json @joshlf @jswrenn @mdittmer
+/tools/** @joshlf @jswrenn @mdittmer
+/crates/** @joshlf @jswrenn @mdittmer
+**/*.spec-kernel.golden @joshlf @jswrenn @mdittmer
+**/*.spec-surface.golden.json @joshlf @jswrenn @mdittmer
+**/spec-surface.golden.json @joshlf @jswrenn @mdittmer
+.cargo @joshlf @jswrenn @mdittmer
+.cargo/ @joshlf @jswrenn @mdittmer
+rust-toolchain @joshlf @jswrenn @mdittmer
+rust-toolchain.toml @joshlf @jswrenn @mdittmer

@@ -27,16 +27,16 @@ from tripwire_checker import (
 )
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-LIVE_TRIPWIRES = REPO_ROOT / "anneal/trusted/rustc-capture/src/tripwires.rs"
-LIVE_PHASE0_TESTS = REPO_ROOT / "anneal/tests/rustc-capture/tests/phase0_tripwires.rs"
-LIVE_CARGO_TOML = REPO_ROOT / "anneal/tests/rustc-capture/Cargo.toml"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+LIVE_TRIPWIRES = REPO_ROOT / "trusted/rustc-capture/src/tripwires.rs"
+LIVE_PHASE0_TESTS = REPO_ROOT / "tests/rustc-capture/tests/phase0_tripwires.rs"
+LIVE_CARGO_TOML = REPO_ROOT / "tests/rustc-capture/Cargo.toml"
 _BUG_ID = "ITREE-REALBUG-deadbeefcafe"
 _ACTIVE_ENTRY = (
     f'    PHASE0_TRIPWIRE! {{ bug_id: "{_BUG_ID}", '
     'issue: "https://github.com/google/zerocopy/issues/4415", owner: "anneal", '
     'added_date: "2026-11-28", scope: "Refuse buggy cast", rationale: "Contain", '
-    'regression_test: "anneal/tests/rustc-capture/tests/phase0_bug.rs::repro_cast_bug", '
+    'regression_test: "tests/rustc-capture/tests/phase0_bug.rs::repro_cast_bug", '
     "activation: TripwireActivation::Always, predicate: TripwirePredicate::AnyBody },\n"
 )
 _PHASE0_RUST_TEST = f'#[test]\nfn repro_cast_bug() {{ assert!("[PHASE0_TRIPWIRE:{_BUG_ID}] unsupported".contains("{_BUG_ID}")); }}\n'
@@ -85,12 +85,12 @@ def _init_mini_repo(root: Path, *, active_entry: str = "", simulated_live_entry:
     txt = LIVE_TRIPWIRES.read_text(encoding="utf-8")
     if simulated_live_entry or simulated_live_helpers:
         txt = _with_mutable_fence(txt, simulated_live_entry, simulated_live_helpers)
-    _wr(root, "anneal/trusted/rustc-capture/src/tripwires.rs", _with_mutable_fence(txt, active_entry, helpers))
-    _wr(root, "anneal/tests/rustc-capture/tests/phase0_tripwires.rs", LIVE_PHASE0_TESTS.read_text(encoding="utf-8"))
-    _wr(root, "anneal/Cargo.toml", '[workspace]\nmembers = ["tests/rustc-capture"]\n')
-    _wr(root, "anneal/tests/rustc-capture/Cargo.toml", LIVE_CARGO_TOML.read_text(encoding="utf-8"))
-    _wr(root, "anneal/trusted/lean/Trusted/MirSemantics/Step.lean", "def okStep : Nat := 0\n")
-    (root / "anneal/ci").mkdir(parents=True, exist_ok=True)
+    _wr(root, "trusted/rustc-capture/src/tripwires.rs", _with_mutable_fence(txt, active_entry, helpers))
+    _wr(root, "tests/rustc-capture/tests/phase0_tripwires.rs", LIVE_PHASE0_TESTS.read_text(encoding="utf-8"))
+    _wr(root, "Cargo.toml", '[workspace]\nmembers = ["tests/rustc-capture"]\n')
+    _wr(root, "tests/rustc-capture/Cargo.toml", LIVE_CARGO_TOML.read_text(encoding="utf-8"))
+    _wr(root, "trusted/lean/Trusted/MirSemantics/Step.lean", "def okStep : Nat := 0\n")
+    (root / "ci").mkdir(parents=True, exist_ok=True)
 
 
 class CheckPhase0TripwiresTests(unittest.TestCase):
@@ -100,7 +100,7 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
         self.assertEqual(report.synthetic_selftest_tripwires, ("ITREE-DEMO-000000000001", "ITREE-DEMO_CRATE-000000000001"))
         proc = subprocess.run(
             [sys.executable, "-I", "-B", "./ci/check_phase0_tripwires.py", "--mode", "tree", "--json"],
-            cwd=REPO_ROOT / "anneal", capture_output=True, text=True, check=True,
+            cwd=REPO_ROOT, capture_output=True, text=True, check=True,
         )
         payload = json.loads(proc.stdout)
         self.assertTrue(payload["ok"] and payload["mode"] == "tree", payload)
@@ -116,7 +116,7 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
     def test_rejects_raw_struct_disabled_cfg_stubs_and_unused_helpers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); _init_mini_repo(root)
-            tw = root / "anneal/trusted/rustc-capture/src/tripwires.rs"
+            tw = root / "trusted/rustc-capture/src/tripwires.rs"
             orig, fence = tw.read_text(encoding="utf-8"), "// === PHASE 0 MUTABLE REGISTRY START ==="
             cases = [
                 (orig.replace(fence, "const DECOY: Phase0Tripwire = Phase0Tripwire {};\n" + fence), "raw Phase0Tripwire"),
@@ -145,11 +145,11 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
     def test_validates_metadata_namespaces_and_rust_python_test_bindings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); _init_mini_repo(root, active_entry=_ACTIVE_ENTRY)
-            test_rs = _wr(root, "anneal/tests/rustc-capture/tests/phase0_bug.rs", _PHASE0_RUST_TEST)
+            test_rs = _wr(root, "tests/rustc-capture/tests/phase0_bug.rs", _PHASE0_RUST_TEST)
             rep = check_tree(root)
             self.assertTrue(rep.ok and rep.active_production_tripwires == (_BUG_ID,), rep.errors)
 
-            tw = root / "anneal/trusted/rustc-capture/src/tripwires.rs"
+            tw = root / "trusted/rustc-capture/src/tripwires.rs"
             tw_txt = tw.read_text(encoding="utf-8")
             tw.write_text(tw_txt.replace("https://github.com/google/zerocopy/issues/4415", "embargoed"), encoding="utf-8")
             self.assertIn("invalid issue", " ".join(check_tree(root).errors))
@@ -186,13 +186,13 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
                     self.assertIn(needle, " ".join(check_tree(root).errors))
 
             test_rs.write_text(_PHASE0_RUST_TEST, encoding="utf-8")
-            ws_toml = root / "anneal/Cargo.toml"
+            ws_toml = root / "Cargo.toml"
             ws_orig = ws_toml.read_text(encoding="utf-8")
             ws_toml.unlink()
             self.assertIn("missing or unreadable workspace manifest", " ".join(check_tree(root).errors))
             ws_toml.write_text(ws_orig, encoding="utf-8")
 
-            cargo = root / "anneal/tests/rustc-capture/Cargo.toml"
+            cargo = root / "tests/rustc-capture/Cargo.toml"
             cargo_orig = cargo.read_text(encoding="utf-8")
             for bad_cargo, needle in [
                 ('[package]\nname = "t"\nautotests = false\n', "not registered"),
@@ -207,11 +207,11 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
 
             # Verify subdir `tests/<name>/main.rs` layout and CI config wiring.
             sub_entry = _ACTIVE_ENTRY.replace(
-                "anneal/tests/rustc-capture/tests/phase0_bug.rs::repro_cast_bug",
-                "anneal/tests/rustc-capture/tests/phase0_sub/main.rs::repro_cast_bug",
+                "tests/rustc-capture/tests/phase0_bug.rs::repro_cast_bug",
+                "tests/rustc-capture/tests/phase0_sub/main.rs::repro_cast_bug",
             )
             tw.write_text(_with_active_slice(tw_txt, sub_entry), encoding="utf-8")
-            sub_main = _wr(root, "anneal/tests/rustc-capture/tests/phase0_sub/main.rs", _PHASE0_RUST_TEST)
+            sub_main = _wr(root, "tests/rustc-capture/tests/phase0_sub/main.rs", _PHASE0_RUST_TEST)
             self.assertTrue(check_tree(root).ok, check_tree(root).errors)
             for bad_sub, needle in (
                 (cargo_orig + '\n[[test]]\nname = "phase0_sub"\ntest = false\n', "test=false"),
@@ -226,12 +226,12 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
             ci_toml = _wr(
                 root, "ci/checks.toml",
                 '[[checks]]\nid = "anneal-ws-test"\n'
-                'inputs = [{ kind = "glob", include = ["anneal/**"], exclude = ["anneal/target/**"] }]\n'
+                'inputs = [{ kind = "glob", include = ["**"], exclude = ["target/**"] }]\n'
                 'command = ["./ci/run_anneal_check.sh", "ws-test"]\n',
             )
-            run_sh = _wr(root, "anneal/ci/run_anneal_check.sh", "case \"$1\" in\n  ws-test)\n    cargo nextest run --workspace\n    ;;\nesac\n")
+            run_sh = _wr(root, "ci/run_anneal_check.sh", "case \"$1\" in\n  ws-test)\n    cargo nextest run --workspace\n    ;;\nesac\n")
             self.assertTrue(check_tree(root).ok, check_tree(root).errors)
-            ci_toml.write_text(ci_toml.read_text().replace("anneal/target/**", "anneal/tests/**"), encoding="utf-8")
+            ci_toml.write_text(ci_toml.read_text().replace("target/**", "tests/**"), encoding="utf-8")
             self.assertIn("omit or exclude", " ".join(check_tree(root).errors))
             ci_toml.unlink(); run_sh.unlink(); sub_main.unlink()
             tw.write_text(tw_txt, encoding="utf-8")
@@ -239,14 +239,14 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
     def test_comment_tripwires_and_python_unittest_guards(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); _init_mini_repo(root)
-            rt_meta = 'bug_id="RT-AUDIT-abcdef012345", issue="https://github.com/google/zerocopy/issues/4415", owner="sec", added_date="2026-11-28", scope="Guard", rationale="Contain", regression_test="anneal/ci/test_phase0_rt.py::test_rt"'
-            step = _wr(root, "anneal/trusted/lean/Trusted/MirSemantics/Step.lean", f"/- ignore -- PHASE0_TRIPWIRE(bad) -/\n-- PHASE0_TRIPWIRE({rt_meta})\ndef okStep : Nat := 0\n")
-            py_t = _wr(root, "anneal/ci/test_phase0_rt.py", 'import unittest\nclass T(unittest.TestCase):\n    def test_rt(self):\n        self.assertIn("RT-AUDIT-abcdef012345", "unsupported RT-AUDIT-abcdef012345")\n')
+            rt_meta = 'bug_id="RT-AUDIT-abcdef012345", issue="https://github.com/google/zerocopy/issues/4415", owner="sec", added_date="2026-11-28", scope="Guard", rationale="Contain", regression_test="ci/test_phase0_rt.py::test_rt"'
+            step = _wr(root, "trusted/lean/Trusted/MirSemantics/Step.lean", f"/- ignore -- PHASE0_TRIPWIRE(bad) -/\n-- PHASE0_TRIPWIRE({rt_meta})\ndef okStep : Nat := 0\n")
+            py_t = _wr(root, "ci/test_phase0_rt.py", 'import unittest\nclass T(unittest.TestCase):\n    def test_rt(self):\n        self.assertIn("RT-AUDIT-abcdef012345", "unsupported RT-AUDIT-abcdef012345")\n')
             self.assertIn("requires a Cargo", " ".join(check_tree(root).errors))
 
             step.write_text("def okStep : Nat := 0\n", encoding="utf-8")
             rs_tw = f"// PHASE0_TRIPWIRE(\n//   {rt_meta})\n"
-            audit_rs = _wr(root, "anneal/trusted/audit/verify.rs", '#[cfg(target_os = "windows")]\nmod win {\n' + rs_tw + "}\n")
+            audit_rs = _wr(root, "trusted/audit/verify.rs", '#[cfg(target_os = "windows")]\nmod win {\n' + rs_tw + "}\n")
             self.assertIn("inside conditional", " ".join(check_tree(root).errors))
             for allowed_cfg in (
                 '#[cfg(target_os = "linux")]\nmod lin {\n' + rs_tw + "}\n",
@@ -358,10 +358,10 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
             py_t.write_text('import unittest\nclass T(unittest.TestCase):\n    def test_rt(self): self.assertEqual(1, 1)\n', encoding="utf-8")
             py_p1 = check_phase1_cleanup(
                 root, resolved_bugs=["RT-AUDIT-abcdef012345"],
-                test_refs={"RT-AUDIT-abcdef012345": "anneal/ci/test_phase0_rt.py::test_rt"},
+                test_refs={"RT-AUDIT-abcdef012345": "ci/test_phase0_rt.py::test_rt"},
             )
             self.assertTrue(py_p1.ok, py_p1.errors)
-            kb_sc = _wr(root, "kb_sc.jsonl", '{"bug_id":"RT-AUDIT-abcdef012345","status":"fixed","layer":"static_capture","regression_test":"anneal/ci/test_phase0_rt.py::test_rt"}\n')
+            kb_sc = _wr(root, "kb_sc.jsonl", '{"bug_id":"RT-AUDIT-abcdef012345","status":"fixed","layer":"static_capture","regression_test":"ci/test_phase0_rt.py::test_rt"}\n')
             self.assertIn("requires a Cargo", " ".join(check_phase1_cleanup(root, known_bugs_path=kb_sc).errors))
 
     def test_known_bugs_handles_json_and_single_record_jsonl(self) -> None:
@@ -380,24 +380,24 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
             _git(root, "add", "-A"); _git(root, "commit", "-m", "base")
             base_sha = _git(root, "rev-parse", "HEAD")
 
-            sym = root / "anneal/trusted/bad.rs"; os.symlink("/etc/passwd", sym)
-            self.assertIn("symlink", FilesystemRepoView(root).is_regular_file("anneal/trusted/bad.rs")[1] or "")
+            sym = root / "trusted/bad.rs"; os.symlink("/etc/passwd", sym)
+            self.assertIn("symlink", FilesystemRepoView(root).is_regular_file("trusted/bad.rs")[1] or "")
             sym.unlink()
 
-            tw = root / "anneal/trusted/rustc-capture/src/tripwires.rs"
+            tw = root / "trusted/rustc-capture/src/tripwires.rs"
             tw_base = tw.read_text(encoding="utf-8")
             tw.write_text(_with_active_slice(tw_base, _ACTIVE_ENTRY), encoding="utf-8")
-            test_rs = _wr(root, "anneal/tests/rustc-capture/tests/phase0_bug.rs", _PHASE0_RUST_TEST)
+            test_rs = _wr(root, "tests/rustc-capture/tests/phase0_bug.rs", _PHASE0_RUST_TEST)
             p0_rep = check_phase0_diff(root, base=base_sha)
             self.assertTrue(p0_rep.ok and p0_rep.isolated_tripwire_surface, p0_rep.errors)
             _git(root, "add", "-A"); _git(root, "commit", "-m", "phase0")
             p0_sha = _git(root, "rev-parse", "HEAD")
 
             # Moving a trusted file into a phase0 test path must still fail.
-            step = root / "anneal/trusted/lean/Trusted/MirSemantics/Step.lean"
-            step.rename(root / "anneal/tests/rustc-capture/tests/phase0_rename.rs")
+            step = root / "trusted/lean/Trusted/MirSemantics/Step.lean"
+            step.rename(root / "tests/rustc-capture/tests/phase0_rename.rs")
             self.assertFalse(check_phase0_diff(root, base=p0_sha).ok)
-            (root / "anneal/tests/rustc-capture/tests/phase0_rename.rs").rename(step)
+            (root / "tests/rustc-capture/tests/phase0_rename.rs").rename(step)
 
             # Deleting entries, editing predicates, or changing helpers fails.
             tw.write_text(tw_base, encoding="utf-8")
@@ -407,10 +407,10 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
                 f'    PHASE0_TRIPWIRE! {{ bug_id: "{second_id}", '
                 'issue: "https://github.com/google/zerocopy/issues/4415", owner: "anneal", '
                 'added_date: "2026-11-28", scope: "Sub", rationale: "Contain", '
-                'regression_test: "anneal/tests/rustc-capture/tests/phase0_sub/main.rs::repro_sub", '
+                'regression_test: "tests/rustc-capture/tests/phase0_sub/main.rs::repro_sub", '
                 "activation: TripwireActivation::Always, predicate: TripwirePredicate::AnyBody },\n"
             )
-            _wr(root, "anneal/tests/rustc-capture/tests/phase0_sub/main.rs", f'#[test]\nfn repro_sub() {{ assert!("[PHASE0_TRIPWIRE:{second_id}] unsupported".contains("{second_id}")); }}\n')
+            _wr(root, "tests/rustc-capture/tests/phase0_sub/main.rs", f'#[test]\nfn repro_sub() {{ assert!("[PHASE0_TRIPWIRE:{second_id}] unsupported".contains("{second_id}")); }}\n')
             mut_pred = _ACTIVE_ENTRY.replace("TripwirePredicate::AnyBody", "TripwirePredicate::Crate(ok_helper)")
             tw.write_text(_with_mutable_fence(tw_base, mut_pred + second_entry, "fn ok_helper(_: &CrateFacts<'_>) -> bool { true }"), encoding="utf-8")
             self.assertIn("modify existing active tripwire", " ".join(check_phase0_diff(root, base=p0_sha).errors))
@@ -433,16 +433,16 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
                 'bug_id="RT-MIR-abcdef012345", '
                 'issue="https://github.com/google/zerocopy/issues/4415", '
                 'owner="o", added_date="2026-11-28", scope="s", rationale="r", '
-                'regression_test="anneal/tests/rustc-capture/tests/phase0_mir.rs::repro_mir"'
+                'regression_test="tests/rustc-capture/tests/phase0_mir.rs::repro_mir"'
             )
-            mir_rs = _wr(root, "anneal/tests/rustc-capture/tests/phase0_mir.rs", '#[test]\nfn repro_mir() { assert!("[PHASE0_TRIPWIRE:RT-MIR-abcdef012345] unsupported".contains("RT-MIR-abcdef012345")); }\n')
+            mir_rs = _wr(root, "tests/rustc-capture/tests/phase0_mir.rs", '#[test]\nfn repro_mir() { assert!("[PHASE0_TRIPWIRE:RT-MIR-abcdef012345] unsupported".contains("RT-MIR-abcdef012345")); }\n')
             step.write_text(f"-- PHASE0_TRIPWIRE({mir_meta})\ndef okStep : Nat := 0\n", encoding="utf-8")
             self.assertFalse(check_phase0_diff(root, base=p0_sha).ok)
             fb_rep = check_phase0_diff(root, base=p0_sha, allow_runtime_semantics_fallback=True)
             self.assertTrue(fb_rep.ok and fb_rep.requires_full_semantic_review, fb_rep.errors)
 
             # Unannotated second MirSemantics file alongside annotated A fails.
-            step_b = _wr(root, "anneal/trusted/lean/Trusted/MirSemantics/Extra.lean", "def extra : Nat := 1\n")
+            step_b = _wr(root, "trusted/lean/Trusted/MirSemantics/Extra.lean", "def extra : Nat := 1\n")
             self.assertIn("annotation in", " ".join(check_phase0_diff(root, base=p0_sha, allow_runtime_semantics_fallback=True).errors))
 
             # Multi-file Runbook B under one shared bug_id passes tree + diff.
@@ -463,25 +463,25 @@ class CheckPhase0TripwiresTests(unittest.TestCase):
             step.write_text(f"-- PHASE0_TRIPWIRE({mir_meta})\ndef okStep : Nat := 1\n", encoding="utf-8")
             self.assertIn("annotation in", " ".join(check_phase0_diff(root, base=mir_base_sha, allow_runtime_semantics_fallback=True).errors))
             step.write_text(f"-- PHASE0_TRIPWIRE({mir_meta})\ndef okStep : Nat := 0\n", encoding="utf-8")
-            step_b = _wr(root, "anneal/trusted/lean/Trusted/MirSemantics/Extra.lean", "def extra : Nat := 1\n")
+            step_b = _wr(root, "trusted/lean/Trusted/MirSemantics/Extra.lean", "def extra : Nat := 1\n")
             self.assertIn("annotation in", " ".join(check_phase0_diff(root, base=mir_base_sha, allow_runtime_semantics_fallback=True).errors))
             step_b.unlink()
 
             # Unbound tests, symlinks, and CI Python paths fail phase0-diff.
             _git(root, "checkout", "--force", p0_sha)
-            unbound_rs = _wr(root, "anneal/tests/rustc-capture/tests/phase0_unbound.rs", "#[test]\nfn f() { assert!(true); }\n")
+            unbound_rs = _wr(root, "tests/rustc-capture/tests/phase0_unbound.rs", "#[test]\nfn f() { assert!(true); }\n")
             ub_rep = check_phase0_diff(root, base=p0_sha)
             self.assertTrue(not ub_rep.ok and not ub_rep.isolated_tripwire_surface)
             self.assertIn("unbound test file", " ".join(ub_rep.errors))
             unbound_rs.unlink()
 
-            sym_p0 = root / "anneal/tests/rustc-capture/tests/phase0_sym.rs"
+            sym_p0 = root / "tests/rustc-capture/tests/phase0_sym.rs"
             os.symlink("/etc/passwd", sym_p0)
             sym_rep = check_phase0_diff(root, base=p0_sha)
             self.assertTrue(not sym_rep.ok and not sym_rep.isolated_tripwire_surface)
             sym_p0.unlink()
 
-            ci_py = _wr(root, "anneal/ci/test_phase0_x.py", "import unittest\n")
+            ci_py = _wr(root, "ci/test_phase0_x.py", "import unittest\n")
             py_diff_rep = check_phase0_diff(root, base=p0_sha)
             self.assertTrue(not py_diff_rep.ok and not py_diff_rep.isolated_tripwire_surface)
             self.assertIn("forbids non-tripwire file edits", " ".join(py_diff_rep.errors))

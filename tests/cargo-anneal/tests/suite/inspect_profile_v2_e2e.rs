@@ -61,7 +61,16 @@ fn real_profile_v2_zerocopy_receipt_and_artifacts_pass_strict_inspect_e2e() {
     fs::write(lean_dir.join("Proof.lean"), ZEROCOPY_PROFILE_V2_PROOF).unwrap();
 
     let zerocopy_src =
-        fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src"))
+        fs::canonicalize(
+            std::env::var_os("ANNEAL_ZEROCOPY_ROOT")
+                .map(|r| std::path::PathBuf::from(r).join("src"))
+                .filter(|p| p.is_dir())
+                .or_else(|| {
+                    let opt = std::path::PathBuf::from("/opt/zerocopy-dogfood/zerocopy/src");
+                    opt.is_dir().then_some(opt)
+                })
+                .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../zerocopy/src")),
+        )
             .expect("resolve zerocopy/src");
     let request = json!({
         "schema_version": 1,

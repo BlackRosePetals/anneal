@@ -263,7 +263,7 @@ print(f"'{p}.minirust_bi_fault_equiv_holds' does not depend on any axioms")
             self.assertNotEqual(res_bare_missing.returncode, 0)
 
     def test_ci_core_checks_toml_and_codeowners_cover_minirust_pin(self) -> None:
-        ws_root = ANNEAL_ROOT.parent
+        ws_root = ANNEAL_ROOT
         checks_path = ws_root / "ci" / "checks.toml"
         codeowners_path = ws_root / ".github" / "CODEOWNERS"
         with checks_path.open("rb") as fh:
@@ -280,7 +280,7 @@ print(f"'{p}.minirust_bi_fault_equiv_holds' does not depend on any axioms")
             if inp.get("kind") == "glob" and not inp.get("exclude")
             for pat in inp.get("include", [])
         }
-        self.assertIn("anneal/vendor/minirust/**", ci_tests_includes)
+        self.assertIn("vendor/minirust/**", ci_tests_includes)
 
         for check_id in (
             "anneal-flake-eval",
@@ -297,7 +297,7 @@ print(f"'{p}.minirust_bi_fault_equiv_holds' does not depend on any axioms")
                     for pat in inp.get("include", [])
                 }
                 self.assertIn(
-                    "anneal/vendor/minirust/UPSTREAM_PIN.json", pin_includes
+                    "vendor/minirust/UPSTREAM_PIN.json", pin_includes
                 )
 
         codeowners_lines = [
@@ -306,9 +306,9 @@ print(f"'{p}.minirust_bi_fault_equiv_holds' does not depend on any axioms")
             if ln.strip() and not ln.lstrip().startswith("#")
         ]
         for expected_rule in (
-            "/anneal/correspondence/Anneal/MiniRust/ @joshlf @jswrenn @mdittmer",
-            "/anneal/correspondence/Anneal/MiniRustProof.lean @joshlf @jswrenn @mdittmer",
-            "/anneal/vendor/minirust/UPSTREAM_PIN.json @joshlf @jswrenn @mdittmer",
+            "/correspondence/Anneal/MiniRust/ @joshlf @jswrenn @mdittmer",
+            "/correspondence/Anneal/MiniRustProof.lean @joshlf @jswrenn @mdittmer",
+            "/vendor/minirust/UPSTREAM_PIN.json @joshlf @jswrenn @mdittmer",
         ):
             self.assertIn(expected_rule, codeowners_lines)
 

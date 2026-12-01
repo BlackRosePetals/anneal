@@ -97,18 +97,20 @@ def _iter_scope_stmts(stmts: list[ast.stmt]):
 
 
 def _glob_covers_path(job: dict[str, object], target_dir: str) -> bool:
-    """Return True if `job.inputs` has an `anneal/**` glob not excluding `target_dir`."""
+    """Return True if `job.inputs` has a glob covering `target_dir` without excluding it."""
     prefix = target_dir.rstrip("/")
-    blocked_roots = [prefix, f"{prefix}/", "anneal/*", "anneal/**"]
+    top = prefix.split("/", 1)[0]
+    covering_globs = {"**", f"{top}/**", f"{prefix}/**"}
+    blocked_roots = [prefix, f"{prefix}/", "*", "**"]
     parent = posixpath.dirname(prefix)
-    if parent != "anneal":
+    if parent:
         blocked_roots.extend((f"{parent}/*", f"{parent}/**"))
     for inp in job.get("inputs", []):
         if not isinstance(inp, dict) or inp.get("kind") != "glob":
             continue
         inc = inp.get("include", [])
         exc = [str(x) for x in inp.get("exclude", [])]
-        if "anneal/**" in inc and not any(
+        if any(g in inc for g in covering_globs) and not any(
             ex == prefix
             or ex.startswith(f"{prefix}/")
             or (ex.endswith("/**") and f"{prefix}/".startswith(ex[:-2]))
@@ -123,7 +125,7 @@ def _check_ci_wiring(
     view: RepoView, *, kind: str, crate_member: str | None = None
 ) -> str | None:
     """When CI config exists in `view`, verify the target test suite runs."""
-    ci_toml_rel, run_sh_rel = "ci/checks.toml", "anneal/ci/run_anneal_check.sh"
+    ci_toml_rel, run_sh_rel = "ci/checks.toml", "ci/run_anneal_check.sh"
     ok_toml, err_toml = view.is_regular_file(ci_toml_rel)
     ok_sh, err_sh = view.is_regular_file(run_sh_rel)
     for ok_f, err_f in ((ok_toml, err_toml), (ok_sh, err_sh)):
@@ -150,7 +152,7 @@ def _check_ci_wiring(
         job = checks.get("anneal-ws-test")
         if not isinstance(job, dict) or job.get("command") != ["./ci/run_anneal_check.sh", "ws-test"]:
             return f"{ci_toml_rel}: anneal-ws-test missing ws-test command"
-        crate_dir = f"anneal/{crate_member}" if crate_member else "anneal/tests"
+        crate_dir = crate_member if crate_member else "tests"
         if not _glob_covers_path(job, crate_dir):
             return f"{ci_toml_rel}: anneal-ws-test inputs omit or exclude {crate_dir}"
         m = re.search(r"^\s*ws-test\)\n(.*?)^\s*;;", sh_text, re.MULTILINE | re.DOTALL)
@@ -161,8 +163,8 @@ def _check_ci_wiring(
     job = checks.get("anneal-ci-tests")
     if not isinstance(job, dict) or job.get("command") != ["./ci/run_anneal_check.sh", "ci-tests"]:
         return f"{ci_toml_rel}: anneal-ci-tests missing ci-tests command"
-    if not _glob_covers_path(job, "anneal/ci"):
-        return f"{ci_toml_rel}: anneal-ci-tests inputs omit or exclude anneal/ci"
+    if not _glob_covers_path(job, "ci"):
+        return f"{ci_toml_rel}: anneal-ci-tests inputs omit or exclude ci"
     m = re.search(r"^\s*ci-tests\)\n(.*?)^\s*;;", sh_text, re.MULTILINE | re.DOTALL)
     if m is None or "unittest discover -s ci -p 'test_*.py'" not in m.group(1):
         return f"{run_sh_rel}: ci-tests does not run `unittest discover -s ci -p 'test_*.py'`"
@@ -170,7 +172,7 @@ def _check_ci_wiring(
 
 
 def collect_repo_tripwires(view: RepoView) -> tuple[list[TripwireEntry], list[str]]:
-    """Collect and syntax-validate all tripwires across `anneal/trusted/`."""
+    """Collect and syntax-validate all tripwires across `trusted/`."""
     ok, err = view.is_regular_file(TRIPWIRES_REL)
     if not ok: return [], [err or f"missing {TRIPWIRES_REL}"]
     if (tw_text := view.read_text(TRIPWIRES_REL)) is None: return [], [f"unable to read {TRIPWIRES_REL}"]
@@ -192,7 +194,7 @@ def _validate_entry_fields(entry: TripwireEntry) -> list[str]:
     if entry.is_synthetic_selftest:
         if entry.issue != "selftest": errors.append(f"{src}: selftest tripwire must set issue='selftest'")
     elif not PUBLIC_ISSUE_URL_RE.fullmatch(entry.issue):
-        errors.append(f"{src}: invalid issue {entry.issue!r}; expected google/zerocopy URL")
+        errors.append(f"{src}: invalid issue {entry.issue!r}; expected google/anneal or google/zerocopy URL")
     for fn in ("owner", "scope", "rationale"):
         if not getattr(entry, fn).strip(): errors.append(f"{src}: missing or empty `{fn}`")
     if not DATE_RE.fullmatch(entry.added_date): errors.append(f"{src}: invalid added_date {entry.added_date!r}")
@@ -206,23 +208,23 @@ def _validate_entry_fields(entry: TripwireEntry) -> list[str]:
 
 def _check_cargo_test_executed(view: RepoView, rel_path: str) -> str | None:
     parts = Path(rel_path).parts
-    if len(parts) < 5 or parts[0] != "anneal" or parts[1] != "tests" or parts[3] != "tests":
-        return f"{rel_path}: Rust test must live under anneal/tests/<crate>/tests/"
-    if (ws_text := view.read_text("anneal/Cargo.toml")) is None:
-        return f"{rel_path}: missing or unreadable workspace manifest anneal/Cargo.toml"
+    if len(parts) < 4 or parts[0] != "tests" or parts[2] != "tests":
+        return f"{rel_path}: Rust test must live under tests/<crate>/tests/"
+    if (ws_text := view.read_text("Cargo.toml")) is None:
+        return f"{rel_path}: missing or unreadable workspace manifest Cargo.toml"
     try:
         ws = tomllib.loads(ws_text).get("workspace", {})
     except tomllib.TOMLDecodeError as exc:
-        return f"anneal/Cargo.toml: invalid TOML: {exc}"
-    crate_member = f"tests/{parts[2]}"
+        return f"Cargo.toml: invalid TOML: {exc}"
+    crate_member = f"tests/{parts[1]}"
     members = {posixpath.normpath(str(m)) for m in ws.get("members", [])}
     excluded = {posixpath.normpath(str(m)) for m in ws.get("exclude", [])}
     if crate_member not in members or crate_member in excluded:
-        return f"{rel_path}: crate {crate_member} is not an active anneal/Cargo.toml workspace member"
+        return f"{rel_path}: crate {crate_member} is not an active Cargo.toml workspace member"
     if ci_err := _check_ci_wiring(view, kind="rust", crate_member=crate_member):
         return f"{rel_path}: {ci_err}"
 
-    cargo_rel = f"anneal/tests/{parts[2]}/Cargo.toml"
+    cargo_rel = f"tests/{parts[1]}/Cargo.toml"
     if (cargo_text := view.read_text(cargo_rel)) is None:
         return f"{rel_path}: missing crate manifest {cargo_rel}"
     try:
@@ -230,10 +232,10 @@ def _check_cargo_test_executed(view: RepoView, rel_path: str) -> str | None:
     except tomllib.TOMLDecodeError as exc:
         return f"{cargo_rel}: invalid TOML: {exc}"
     autotests = data.get("package", {}).get("autotests", True)
-    sub_rel = posixpath.normpath("/".join(parts[3:]))
-    is_sub_main = len(parts) == 6 and parts[5] == "main.rs"
-    is_auto_layout = (len(parts) == 5) or is_sub_main
-    auto_name = parts[4] if is_sub_main else (Path(parts[4]).stem if len(parts) == 5 else None)
+    sub_rel = posixpath.normpath("/".join(parts[2:]))
+    is_sub_main = len(parts) == 5 and parts[4] == "main.rs"
+    is_auto_layout = (len(parts) == 4) or is_sub_main
+    auto_name = parts[3] if is_sub_main else (Path(parts[3]).stem if len(parts) == 4 else None)
     explicit: list[dict[str, object]] = []
     name_redirected = False
     for t in data.get("test", []):
@@ -459,7 +461,7 @@ def _has_phase1_unsupported_refusal(body_text: str, code_ns: str | None) -> bool
 def _validate_regression_test(view: RepoView, entry: TripwireEntry, *, phase: str) -> list[str]:
     if (m := REGRESSION_TEST_RE.fullmatch(entry.regression_test)) is None:
         return [f"{entry.source_path} ({entry.bug_id or 'unnamed'}): invalid regression_test {entry.regression_test!r}"]
-    rel_path, fn_name = m.group(1), m.group(2)
+    rel_path, fn_name = m.group(1).removeprefix("anneal/"), m.group(2)
     ok, err = view.is_regular_file(rel_path)
     if not ok:
         return [f"{entry.regression_test}: {err}"]
@@ -467,7 +469,7 @@ def _validate_regression_test(view: RepoView, entry: TripwireEntry, *, phase: st
         return [f"{entry.regression_test}: unable to read {rel_path}"]
     is_py = rel_path.endswith(".py")
     if is_py and entry.layer in ("static_capture", "runtime_semantics"):
-        return [f"{entry.regression_test}: layer {entry.layer!r} requires a Cargo Rust test under anneal/tests/"]
+        return [f"{entry.regression_test}: layer {entry.layer!r} requires a Cargo Rust test under tests/"]
 
     fn_node: ast.FunctionDef | None = None
     rs_code_ns: str | None = None
@@ -713,7 +715,8 @@ def check_phase0_diff(
     if TRIPWIRES_REL in actual and not any(e.source_path == TRIPWIRES_REL for e in added_entries):
         errors.append(f"{TRIPWIRES_REL}: phase0-diff edit must introduce at least one new active PHASE0_TRIPWIRE!")
     added_test_files = {
-        e.regression_test.split("::", 1)[0] for e in added_entries if "::" in e.regression_test
+        e.regression_test.split("::", 1)[0].removeprefix("anneal/")
+        for e in added_entries if "::" in e.regression_test
     }
     for rel in edited_phase0_tests:
         if rel not in added_test_files:

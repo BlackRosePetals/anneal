@@ -41,6 +41,8 @@ from alpha_release import (
     resolve_and_validate,
     stamp_manifests,
     toolchain_tag_and_url,
+    user_agent_for_repo,
+    validate_repo_slug,
     verify_crate_file,
     verify_published_crate,
 )
@@ -55,7 +57,7 @@ def _make_crate_bytes(
     commit: str = "a" * 40,
     sha256: str = "1" * 64,
     dirty: bool = True,
-    path_in_vcs: str = "anneal/trusted/cargo-anneal",
+    path_in_vcs: str = "trusted/cargo-anneal",
     extra_orig_package_lines: str = "",
     extra_gen_package_lines: str = 'readme = "README.md"\nautobins = true\nbuild = "build.rs"\n',
     extra_top_toml: str = "",
@@ -69,8 +71,9 @@ def _make_crate_bytes(
     manifest_mode: int = 0o644,
     extra_members: tuple[tuple[str, bytes, int, bytes], ...] = (),
     omit_member: str | None = None,
+    repo_slug: str = "google/anneal",
 ) -> bytes:
-    _, url = toolchain_tag_and_url(commit, sha256)
+    _, url = toolchain_tag_and_url(commit, sha256, repo_slug=repo_slug)
     lock_ver = version if lock_version is None else lock_version
     orig_toml = (
         '[package]\n'
@@ -79,7 +82,7 @@ def _make_crate_bytes(
         'edition = "2024"\n'
         'description = "Formally verify Rust programs in Lean 4."\n'
         'license = "BSD-2-Clause OR Apache-2.0 OR MIT"\n'
-        'repository = "https://github.com/google/zerocopy/tree/main/anneal"\n'
+        'repository = "https://github.com/google/anneal"\n'
         'readme = "../../README.md"\n'
         f'{extra_orig_package_lines}\n'
         '[[package.metadata.exocrate]]\n'
@@ -106,7 +109,7 @@ def _make_crate_bytes(
         'edition = "2024"\n'
         'description = "Formally verify Rust programs in Lean 4."\n'
         'license = "BSD-2-Clause OR Apache-2.0 OR MIT"\n'
-        'repository = "https://github.com/google/zerocopy/tree/main/anneal"\n'
+        'repository = "https://github.com/google/anneal"\n'
         f'{extra_gen_package_lines}\n'
         '[[package.metadata.exocrate]]\n'
         'os = "linux"\n'
@@ -239,7 +242,7 @@ class RepoFixture:
             'edition = "2024"\n'
             'description = "Verifier"\n'
             'license = "MIT"\n'
-            'repository = "https://github.com/google/zerocopy/tree/main/anneal"\n\n'
+            'repository = "https://github.com/google/anneal"\n\n'
             '# Sentinel metadata.\n'
             '[[package.metadata.exocrate]]\n'
             'os = "linux"\n'

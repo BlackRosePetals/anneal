@@ -39,7 +39,7 @@ class DocsWorkflowStaticCases:
         self.assertEqual(self.workflow["permissions"], {})
 
         coord = self.workflow["jobs"]["coordinate"]
-        self.assertIn("github.repository == 'google/zerocopy'", coord["if"])
+        self.assertIn("github.repository == 'google/anneal'", coord["if"])
         self.assertIn(
             "github.event.workflow_run.head_repository.full_name == github.repository",
             coord["if"],

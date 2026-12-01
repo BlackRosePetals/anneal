@@ -92,7 +92,7 @@ class PrHygieneWorkflowCases:
             {"fetch-depth": "0", "persist-credentials": "false"},
         )
         self.assertIs(steps[1], self.step)
-        self.assertEqual(self.step["working-directory"], "anneal")
+        self.assertNotIn("working-directory", self.step)
 
     def test_merge_group_step_needs_no_checkout(self):
         step = self.job["steps"][2]
@@ -136,19 +136,18 @@ class PrHygieneWorkflowCases:
         trailer = "Agent-authored-by: AI agent acting on joshlf's behalf"
         with WorkflowRepoFixture(prefix="anneal-pr-hygiene-step-") as fx:
             root = fx.init_repo("repo")
-            project = fx.mkdir("repo/anneal")
             fx.write_bytes(
-                "repo/anneal/ci/check_pr_hygiene.py",
+                "repo/ci/check_pr_hygiene.py",
                 (SOURCE / "check_pr_hygiene.py").read_bytes(),
             )
             rules = (
                 "<!-- code-review-rules:begin -->\nR\n"
                 "<!-- code-review-rules:end -->\n"
             )
-            fx.write_file("repo/anneal/AGENTS.md", rules)
-            fx.write_file("repo/anneal/.gemini/styleguide.md", rules)
+            fx.write_file("repo/AGENTS.md", rules)
+            fx.write_file("repo/.gemini/styleguide.md", rules)
             base = fx.commit_all(root, "init")
-            fx.write_file("repo/anneal/ci/new.py", "X = 1\n")
+            fx.write_file("repo/ci/new.py", "X = 1\n")
             head = fx.commit_all(root, "[ci] Add a file without a header")
             summary = fx.root / "summary.md"
 
@@ -162,11 +161,11 @@ class PrHygieneWorkflowCases:
                     PR_TITLE=title,
                     GITHUB_STEP_SUMMARY=str(summary),
                 )
-                return fx.run_bash(step["run"], cwd=project, env=env)
+                return fx.run_bash(step["run"], cwd=root, env=env)
 
             res = run()
             self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
-            self.assertIn("[header] anneal/ci/new.py", res.stderr)
+            self.assertIn("[header] ci/new.py", res.stderr)
             self.assertNotIn("--skip-commit-messages", res.stderr)
             res = run(author_type="Bot")
             self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
@@ -184,7 +183,7 @@ class PrHygieneWorkflowCases:
             waived = fx.git(root, "rev-parse", "HEAD").stdout.strip()
             res = run(sha=waived)
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            self.assertIn("::warning file=anneal/ci/new.py,line=1,",
+            self.assertIn("::warning file=ci/new.py,line=1,",
                           res.stdout)
             self.assertIn("Fixture without a header.", summary.read_text())
             # A waiver cannot cover the title policy.

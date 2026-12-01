@@ -78,17 +78,16 @@ class ManifestGuardCases:
                 lambda r: (r / ".gitmodules").symlink_to("missing"),
             ),
         ]
-        for parent_override in (False, True):
-            for label, mutate in cases:
-                with self.subTest(case=label, parent=parent_override):
-                    res = self.run_manifest_guard(
-                        mutate=mutate, parent_override=parent_override
-                    )
-                    self.assertNotEqual(res.returncode, 0)
-                    self.assertIn(
-                        "forbidden root config override:",
-                        res.stdout + res.stderr,
-                    )
+        for label, mutate in cases:
+            with self.subTest(case=label):
+                res = self.run_manifest_guard(
+                    mutate=mutate, parent_override=False
+                )
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn(
+                    "forbidden root config override:",
+                    res.stdout + res.stderr,
+                )
 
     def test_trusted_tree_symlink_and_manifest_tamper_fail_closed(self):
         res_link = self.run_manifest_guard(

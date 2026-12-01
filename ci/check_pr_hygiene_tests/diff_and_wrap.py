@@ -27,14 +27,14 @@ class DiffCases:
     """Test methods of `DiffTests`."""
 
     def test_diff_check_trailing_whitespace(self):
-        self.write("anneal/ci/existing.py", HEADER_PY + "\nVALUE = 2   \n")
+        self.write("ci/existing.py", HEADER_PY + "\nVALUE = 2   \n")
         self.commit()
         self.assert_finding("diff-check", "trailing whitespace")
 
     def test_vendor_and_non_anneal_paths_are_out_of_scope(self):
-        self.write("anneal/vendor/lean-miri/x.lean", "x   \n" + "-- " + "w " * 60
+        self.write("vendor/lean-miri/x.lean", "x   \n" + "-- " + "w " * 60
                    + "\n")
-        self.write("zerocopy/src/lib.rs", "// " + "w " * 60 + "\n")
+        self.write("vendor/minirust/lib.rs", "// " + "w " * 60 + "\n")
         self.commit()
         self.assert_clean()
 
@@ -48,62 +48,62 @@ class DiffCases:
         self.assertIn(("wrap", "zerocopy/proofs/05_x/Spec.lean"), found)
 
     def test_new_file_header(self):
-        self.write("anneal/ci/new.py", "X = 1\n")
+        self.write("ci/new.py", "X = 1\n")
         self.commit()
         self.assert_finding("header", "does not open with the Fuchsia")
 
     def test_header_variants_and_exemptions(self):
-        self.write("anneal/ci/a.py", "#!/usr/bin/env python3\n#\n" + HEADER_PY)
-        self.write("anneal/src/b.rs", HEADER_RS)
-        self.write("anneal/theory/C.lean", HEADER_LEAN)
-        self.write("anneal/docs/d.md", HEADER_MD)
-        self.write("anneal/skills/x/SKILL.md", "---\nname: x\n---\n")
-        self.write("anneal/data.json", "{}\n")
+        self.write("ci/a.py", "#!/usr/bin/env python3\n#\n" + HEADER_PY)
+        self.write("src/b.rs", HEADER_RS)
+        self.write("theory/C.lean", HEADER_LEAN)
+        self.write("docs/d.md", HEADER_MD)
+        self.write("skills/x/SKILL.md", "---\nname: x\n---\n")
+        self.write("data.json", "{}\n")
         self.commit()
         self.assert_clean()
 
     def test_header_must_be_the_leading_comment(self):
         prose = "\n".join(ln[2:] for ln in HEADER_PY.splitlines())
-        self.write("anneal/ci/late.py", 'X = 1\n"""\n' + prose + '\n"""\n')
-        self.write("anneal/docs/late.md", "# Title\n\n" + HEADER_MD)
+        self.write("ci/late.py", 'X = 1\n"""\n' + prose + '\n"""\n')
+        self.write("docs/late.md", "# Title\n\n" + HEADER_MD)
         self.commit()
         paths = {f["path"] for f in self.findings() if f["check"] == "header"}
-        self.assertEqual(paths, {"anneal/ci/late.py", "anneal/docs/late.md"})
+        self.assertEqual(paths, {"ci/late.py", "docs/late.md"})
 
     def test_header_comment_must_be_closed_and_contain_the_text(self):
         body = HEADER_MD.replace("<!-- Copyright", "Copyright")
-        self.write("anneal/docs/a.md", "<!-- --> " + body)
-        self.write("anneal/docs/b.md", HEADER_MD.replace(" -->", ""))
-        self.write("anneal/docs/c.md", "#! title\n" + HEADER_MD)
-        self.write("anneal/src/d.rs", "#![no_std]\n" + HEADER_RS)
+        self.write("docs/a.md", "<!-- --> " + body)
+        self.write("docs/b.md", HEADER_MD.replace(" -->", ""))
+        self.write("docs/c.md", "#! title\n" + HEADER_MD)
+        self.write("src/d.rs", "#![no_std]\n" + HEADER_RS)
         one_line = " ".join(body.replace(" -->", "").split())
-        self.write("anneal/docs/e.md", "<!-- --> " + one_line + "\n")
+        self.write("docs/e.md", "<!-- --> " + one_line + "\n")
         self.commit()
         paths = {f["path"] for f in self.findings() if f["check"] == "header"}
-        self.assertEqual(paths, {"anneal/docs/a.md", "anneal/docs/b.md",
-                                 "anneal/docs/c.md", "anneal/src/d.rs",
-                                 "anneal/docs/e.md"})
+        self.assertEqual(paths, {"docs/a.md", "docs/b.md",
+                                 "docs/c.md", "src/d.rs",
+                                 "docs/e.md"})
 
     def test_header_year_bound_ignores_commit_dates(self):
-        self.write("anneal/ci/future.py", HEADER_PY.replace("2026", "2090"))
+        self.write("ci/future.py", HEADER_PY.replace("2026", "2090"))
         self.commit(env={"GIT_COMMITTER_DATE": "2090-01-01T00:00:00Z",
                          "GIT_AUTHOR_DATE": "2090-01-01T00:00:00Z"})
         self.assert_finding("header", "plausible creation year")
 
     def test_header_year_must_be_plausible(self):
-        self.write("anneal/ci/future.py", HEADER_PY.replace("2026", "2999"))
+        self.write("ci/future.py", HEADER_PY.replace("2026", "2999"))
         self.commit()
         self.assert_finding("header", "plausible creation year")
 
     def test_renamed_file_is_not_new(self):
         # Neither file carries a header that would satisfy a new-file check.
-        git(self.repo, "mv", "anneal/ci/legacy.sh", "anneal/ci/moved.sh")
-        self.write("anneal/ci/moved.sh", "echo 1\necho 2\necho 3\necho 4\necho 5\n")
+        git(self.repo, "mv", "ci/legacy.sh", "ci/moved.sh")
+        self.write("ci/moved.sh", "echo 1\necho 2\necho 3\necho 4\necho 5\n")
         self.commit()
         self.assert_clean()
 
     def test_moved_file_keeps_its_original_header(self):
-        git(self.repo, "mv", "anneal/ci/existing.py", "anneal/ci/moved.py")
+        git(self.repo, "mv", "ci/existing.py", "ci/moved.py")
         self.commit()
         self.assert_clean()
 
@@ -114,15 +114,15 @@ class WrapCases:
     LONG = "word " * 17 + "end"
 
     def test_markdown_prose_over_80(self):
-        self.write("anneal/docs/existing.md", HEADER_MD + "\n" + self.LONG
+        self.write("docs/existing.md", HEADER_MD + "\n" + self.LONG
                    + "\n")
         self.commit()
         f = self.assert_finding("wrap", "wrap prose at 80")
-        self.assertEqual(f["path"], "anneal/docs/existing.md")
+        self.assertEqual(f["path"], "docs/existing.md")
 
     def test_markdown_exemptions(self):
         url = "https://example.com/" + "a" * 75
-        self.write("anneal/docs/new.md", HEADER_MD + (
+        self.write("docs/new.md", HEADER_MD + (
             "\n# A heading that is long " + "h" * 70 + "\n\n"
             "| a | b |\n|---|---|\n| " + "c " * 50 + "| d |\n\n"
             "a | b\n--- | ---\n" + "c " * 50 + "| d\n\n"
@@ -137,58 +137,58 @@ class WrapCases:
         self.assert_clean()
 
     def test_front_matter_is_exempt(self):
-        self.write("anneal/skills/s/SKILL.md",
+        self.write("skills/s/SKILL.md",
                    "---\ndescription: " + "d " * 60 + "e\n---\n\nShort.\n")
         self.commit()
         self.assert_clean()
 
     def test_unchanged_long_line_is_not_flagged(self):
-        self.write("anneal/docs/existing.md",
-                   (self.repo / "anneal/docs/existing.md").read_text()
+        self.write("docs/existing.md",
+                   (self.repo / "docs/existing.md").read_text()
                    + "\nShort addition.\n")
         self.commit()
         self.assert_clean()
 
     def test_rust_comment_lean_comment_and_python_comment(self):
-        self.write("anneal/src/a.rs", HEADER_RS + "\n/// " + self.LONG
+        self.write("src/a.rs", HEADER_RS + "\n/// " + self.LONG
                    + "\nfn f() { let s = \"" + "q" * 100 + "\"; }\n")
-        self.write("anneal/theory/B.lean", HEADER_LEAN
+        self.write("theory/B.lean", HEADER_LEAN
                    + "\n/-- Doc.\n" + self.LONG + "\n-/\ndef x := 1\n")
-        self.write("anneal/ci/c.py", HEADER_PY + "\n# " + self.LONG + "\n")
+        self.write("ci/c.py", HEADER_PY + "\n# " + self.LONG + "\n")
         self.commit()
         paths = {f["path"] for f in self.findings() if f["check"] == "wrap"}
-        self.assertEqual(paths, {"anneal/src/a.rs", "anneal/theory/B.lean",
-                                 "anneal/ci/c.py"})
+        self.assertEqual(paths, {"src/a.rs", "theory/B.lean",
+                                 "ci/c.py"})
 
     def test_code_strings_directives_and_doc_fences_are_not_prose(self):
-        self.write("anneal/src/a.rs", HEADER_RS + (
+        self.write("src/a.rs", HEADER_RS + (
             "\n//@ fail(capture): \"" + "m " * 60 + "\"\n"
             "/// ```\n/// " + ("let x = 1; " * 10).rstrip() + "\n/// ```\nfn f() {}\n"
         ))
-        self.write("anneal/ci/c.py", HEADER_PY + (
+        self.write("ci/c.py", HEADER_PY + (
             '\nS = """\n# ' + self.LONG + '\n"""\n'
         ))
-        self.write("anneal/x.nix", HEADER_PY + (
+        self.write("x.nix", HEADER_PY + (
             "\n{ s = ''\n    # " + self.LONG + "\n  ''; }\n"
         ))
         self.commit()
         self.assert_clean()
 
     def test_package_readme_keeps_one_line_per_paragraph(self):
-        self.write("anneal/README.md", self.LONG + " " + self.LONG + "\n")
+        self.write("README.md", self.LONG + " " + self.LONG + "\n")
         self.commit()
         self.assert_clean()
 
     def test_indented_license_header_is_verbatim_text(self):
         indented = "".join("        " + ln + "\n"
                            for ln in HEADER_PY.splitlines())
-        self.write("anneal/ci/gen.sh", HEADER_PY
+        self.write("ci/gen.sh", HEADER_PY
                    + "\ncat <<'EOF'\n" + indented + "EOF\n")
         self.commit()
         self.assert_clean()
 
     def test_split_code_span_is_a_warning_only(self):
-        self.write("anneal/docs/new.md", HEADER_MD
+        self.write("docs/new.md", HEADER_MD
                    + "\nThe `foo\nbar` span is split.\n")
         self.commit()
         code, report = self.run_check()
@@ -197,7 +197,7 @@ class WrapCases:
                             for w in report["warnings"]))
 
     def test_review_round_id_in_headings_and_tables(self):
-        self.write("anneal/docs/new.md", HEADER_MD + (
+        self.write("docs/new.md", HEADER_MD + (
             f"\n## Changes from {ROUND_ID}\n\n| a | {ROUND_ID} |\n|---|---|\n\n"
             f"```\n{ROUND_ID}\n```\n"))
         self.commit()
@@ -206,7 +206,7 @@ class WrapCases:
         self.assertEqual(found, [9, 11])
 
     def test_inline_triple_backtick_span_is_not_a_fence(self):
-        self.write("anneal/docs/new.md", HEADER_MD + (
+        self.write("docs/new.md", HEADER_MD + (
             f"\n```x``` is inline.\n\nSee {ROUND_ID}.\n"))
         self.commit()
         found = [f["line"] for f in self.findings()
@@ -214,7 +214,7 @@ class WrapCases:
         self.assertEqual(found, [11])
 
     def test_review_round_id_in_comment_but_not_string(self):
-        self.write("anneal/ci/c.py", HEADER_PY
+        self.write("ci/c.py", HEADER_PY
                    + f'\n# Fixes {ROUND_ID}.\nID = "{ROUND_ID}-01"\n')
         self.commit()
         found = [f for f in self.findings() if f["check"] == "review-round-id"]
@@ -245,7 +245,7 @@ class WrapUnitCases:
 class TrustedCitationCases:
     """Test methods of `TrustedCitationTests`."""
 
-    def write_trusted(self, body: str, path="anneal/trusted/lean/T.lean"):
+    def write_trusted(self, body: str, path="trusted/lean/T.lean"):
         header = HEADER_RS if path.endswith(".rs") else HEADER_LEAN
         comment = "//" if path.endswith(".rs") else "--"
         self.write(path, header + "\n" + body.replace("-- ", comment + " "))
@@ -268,12 +268,12 @@ class TrustedCitationCases:
         self.write_trusted(
             f"-- `rust-lang/rust` `{SHA_RUST}`\n-- and rust-lang/rust@8144389c.\n"
             f"-- https://github.com/rust-lang/reference/blob/{SHA_RUST}/a.md\n",
-            path="anneal/trusted/rustc-capture/src/x.rs",
+            path="trusted/rustc-capture/src/x.rs",
         )
         self.assert_clean()
 
     def test_untrusted_paths_are_not_linted(self):
-        self.write("anneal/theory/T.lean", HEADER_LEAN
+        self.write("theory/T.lean", HEADER_LEAN
                    + "\n-- https://doc.rust-lang.org/reference/x.html\n")
         self.commit()
         self.assert_clean()
@@ -290,13 +290,13 @@ class TreeCheckCases:
     """Test methods of `TreeCheckTests`."""
 
     def test_agents_budget(self):
-        self.write("anneal/sub/AGENTS.md", "x" * 32000)
+        self.write("sub/AGENTS.md", "x" * 32000)
         self.commit()
         self.assert_finding("agents-budget", "shared instruction budget",
                             base=None)
 
     def test_agents_budget_reserve_env(self):
-        self.write("anneal/sub/AGENTS.md", "x" * 31000)
+        self.write("sub/AGENTS.md", "x" * 31000)
         self.commit()
         self.assert_clean(base=None, env={"GLOBAL_AGENTS_BYTES": "0"})
         self.assert_finding("agents-budget", "budget", base=None,
@@ -305,12 +305,12 @@ class TreeCheckCases:
                             env={"GLOBAL_AGENTS_BYTES": "1e3"})
 
     def test_agents_outside_anneal_are_not_counted(self):
-        self.write("zerocopy/AGENTS.md", "x" * 32000)
+        self.write("vendor/lean-miri/AGENTS.md", "x" * 32000)
         self.commit()
         self.assert_clean(base=None)
 
     def test_crr_mirror_drift(self):
-        self.write("anneal/.gemini/styleguide.md",
+        self.write(".gemini/styleguide.md",
                    "# Style\n\n" + CRR.replace("Rules", "Rulez"))
         self.commit()
         self.assert_finding("code-review-rules-parity", "byte-identical",
@@ -318,23 +318,23 @@ class TreeCheckCases:
 
     def test_rustc_workaround_anchors(self):
         tag = cph.WORKAROUND_TAG
-        self.write("anneal/trusted/x.rs",
+        self.write("trusted/x.rs",
                    HEADER_RS + f"// {tag}(#4364): summary\nfn f() {{}}\n")
-        self.write("anneal/docs/x.md", f"Example `// {tag}(#PENDING): s`\n")
-        self.write("anneal/vendor/x.rs", f"// {tag}(#PENDING): s\n")
+        self.write("docs/x.md", f"Example `// {tag}(#PENDING): s`\n")
+        self.write("vendor/x.rs", f"// {tag}(#PENDING): s\n")
         self.commit()
         self.assert_clean(base=None)
-        self.write("anneal/ci/y.py", HEADER_PY + f"# {tag}(#PENDING): s\n")
+        self.write("ci/y.py", HEADER_PY + f"# {tag}(#PENDING): s\n")
         self.commit()
         found = self.assert_finding("rustc-workaround", "#PENDING", base=None)
-        self.assertEqual((found["path"], found["line"]), ("anneal/ci/y.py", 8))
+        self.assertEqual((found["path"], found["line"]), ("ci/y.py", 8))
         self.assert_finding("rustc-workaround", "#PENDING")
-        self.write("anneal/ci/y.py", HEADER_PY + f"x = 1  # {tag}(#1): s\n")
+        self.write("ci/y.py", HEADER_PY + f"x = 1  # {tag}(#1): s\n")
         self.commit()
         self.assert_finding("rustc-workaround", "malformed anchor", base=None)
 
     def test_crr_missing_marker(self):
-        self.write("anneal/.gemini/styleguide.md", "# Style\n\nNo markers.\n")
+        self.write(".gemini/styleguide.md", "# Style\n\nNo markers.\n")
         self.commit()
         self.assert_finding("code-review-rules-parity", "expected one",
                             base=None)

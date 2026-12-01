@@ -82,20 +82,20 @@ def git(repo: Path, *args: str) -> str:
 class SizeExclusionTests(unittest.TestCase):
     def test_categories(self):
         cases = {
-            "anneal/trusted/cargo-anneal/src/bundled_resources.rs":
+            "trusted/cargo-anneal/src/bundled_resources.rs":
                 "generated",
-            "anneal/trusted/root-manifest.sha256": "generated",
-            "anneal/theory/bundled_theory.json": "generated",
-            "anneal/Cargo.lock": "lock",
-            "anneal/flake.lock": "lock",
-            "anneal/theory/lake-manifest.json": "lock",
-            "anneal/trusted/lean/foundation-lock.json": "lock",
-            "anneal/vendor/x/src/lib.rs": "vendor",
-            "anneal/tests/cargo-anneal/tests/fixtures/a/Proof.lean":
+            "trusted/root-manifest.sha256": "generated",
+            "theory/bundled_theory.json": "generated",
+            "Cargo.lock": "lock",
+            "flake.lock": "lock",
+            "theory/lake-manifest.json": "lock",
+            "trusted/lean/foundation-lock.json": "lock",
+            "vendor/x/src/lib.rs": "vendor",
+            "tests/cargo-anneal/tests/fixtures/a/Proof.lean":
                 "fixture",
-            "anneal/tests/cargo-anneal/tests/fixtures/a/b/StepLemmas.lean":
+            "tests/cargo-anneal/tests/fixtures/a/b/StepLemmas.lean":
                 "fixture",
-            "anneal/tests/corpora/scalar_specs/c/Proof.lean": "fixture",
+            "tests/corpora/scalar_specs/c/Proof.lean": "fixture",
             "zerocopy/proofs/01_unit/Proof.lean": "fixture",
         }
         for path, want in cases.items():
@@ -104,22 +104,22 @@ class SizeExclusionTests(unittest.TestCase):
 
     def test_reviewable_paths(self):
         for path in (
-            "anneal/ci/check_pr_hygiene.py",
-            "anneal/theory/Anneal/Core/Proof.lean",
-            "anneal/Cargo.toml",
+            "ci/check_pr_hygiene.py",
+            "theory/Anneal/Core/Proof.lean",
+            "Cargo.toml",
             # Specs, expectations, and trusted or CI segments stay in scope.
-            "anneal/tests/cargo-anneal/tests/fixtures/a/Spec.lean",
-            "anneal/tests/cargo-anneal/tests/fixtures/a/SpecProof.lean",
-            "anneal/tests/cargo-anneal/tests/fixtures/Expected/Proof.lean",
-            "anneal/tests/cargo-anneal/tests/fixtures/trusted/Proof.lean",
-            "anneal/tests/cargo-anneal/tests/fixtures/a/lib.rs",
-            "anneal/tests/cargo-anneal/tests/fixtures/../x/Proof.lean",
-            "anneal/tests/cargo-anneal/tests/fixtures/a\\b/Proof.lean",
-            "anneal/tests/cargo-anneal/tests/fixtures/..\\trusted\\x/"
+            "tests/cargo-anneal/tests/fixtures/a/Spec.lean",
+            "tests/cargo-anneal/tests/fixtures/a/SpecProof.lean",
+            "tests/cargo-anneal/tests/fixtures/Expected/Proof.lean",
+            "tests/cargo-anneal/tests/fixtures/trusted/Proof.lean",
+            "tests/cargo-anneal/tests/fixtures/a/lib.rs",
+            "tests/cargo-anneal/tests/fixtures/../x/Proof.lean",
+            "tests/cargo-anneal/tests/fixtures/a\\b/Proof.lean",
+            "tests/cargo-anneal/tests/fixtures/..\\trusted\\x/"
             "Proof.lean",
             # The corpora runner and `zerocopy/proofs/` walk depth 1 only.
-            "anneal/tests/corpora/scalar_specs/c/d/Proof.lean",
-            "anneal/tests/corpora/scalar_specs/c/Lemmas.lean",
+            "tests/corpora/scalar_specs/c/d/Proof.lean",
+            "tests/corpora/scalar_specs/c/Lemmas.lean",
             "zerocopy/proofs/01_unit/sub/Proof.lean",
         ):
             with self.subTest(path=path):
@@ -128,11 +128,11 @@ class SizeExclusionTests(unittest.TestCase):
 
 class ReviewSizeTests(unittest.TestCase):
     def test_budget_boundary(self):
-        at = cph.review_size([("anneal/ci/a.py", BUDGET)])
+        at = cph.review_size([("ci/a.py", BUDGET)])
         self.assertFalse(at.over_budget)
         self.assertIsNone(cph.review_size_warning(at))
-        over = cph.review_size([("anneal/ci/a.py", BUDGET),
-                                ("anneal/ci/b.py", 1)])
+        over = cph.review_size([("ci/a.py", BUDGET),
+                                ("ci/b.py", 1)])
         self.assertTrue(over.over_budget)
         w = cph.review_size_warning(over)
         self.assertIsNotNone(w)
@@ -144,10 +144,10 @@ class ReviewSizeTests(unittest.TestCase):
 
     def test_excluded_lines_do_not_count(self):
         size = cph.review_size([
-            ("anneal/ci/a.py", 10),
-            ("anneal/Cargo.lock", 5000),
-            ("anneal/tests/cargo-anneal/tests/fixtures/a/Proof.lean", 3000),
-            ("anneal/docs/logo.png", None),
+            ("ci/a.py", 10),
+            ("Cargo.lock", 5000),
+            ("tests/cargo-anneal/tests/fixtures/a/Proof.lean", 3000),
+            ("docs/logo.png", None),
         ])
         self.assertFalse(size.over_budget)
         self.assertEqual(size.to_json(), {
@@ -166,11 +166,11 @@ class ReviewSizeTests(unittest.TestCase):
 
     def test_warning_reports_breakdown(self):
         size = cph.review_size([
-            ("anneal/ci/a.py", BUDGET + 50),
-            ("anneal/flake.lock", 7),
+            ("ci/a.py", BUDGET + 50),
+            ("flake.lock", 7),
             ("zerocopy/proofs/01_unit/Proof.lean", 30),
             ("zerocopy/proofs/02_unit/Proof.lean", 12),
-            ("anneal/docs/logo.png", None),
+            ("docs/logo.png", None),
         ])
         msg = cph.review_size_warning(size).message
         self.assertIn(
@@ -211,9 +211,9 @@ class RepoTests(unittest.TestCase):
         self.repo.mkdir()
         git(self.repo, "init", "-q")
         self.write("AGENTS.md", "Root agent instructions.\n")
-        self.write("anneal/AGENTS.md", HEADER_MD + "\n# Rules\n\n" + CRR)
-        self.write("anneal/.gemini/styleguide.md", "# Style\n\n" + CRR)
-        self.write("anneal/data/old.txt", lines(40, "old"))
+        self.write("AGENTS.md", HEADER_MD + "\n# Rules\n\n" + CRR)
+        self.write(".gemini/styleguide.md", "# Style\n\n" + CRR)
+        self.write("data/old.txt", lines(40, "old"))
         self.commit("Initial commit")
         git(self.repo, "branch", "base")
 
@@ -253,24 +253,24 @@ class RepoTests(unittest.TestCase):
         return [w for w in report["warnings"] if w["check"] == "review-size"]
 
     def test_numstat_counts_renames_and_binaries(self):
-        git(self.repo, "mv", "anneal/data/old.txt", "anneal/data/new.txt")
-        self.write("anneal/data/new.txt", lines(40, "old") + "extra\n")
-        self.write("anneal/data/with space.txt", lines(3))
-        self.write("anneal/data/with\ttab.txt", lines(2))
-        self.write("anneal/data/blob.bin", b"\x00\x01\x02" * 10)
+        git(self.repo, "mv", "data/old.txt", "data/new.txt")
+        self.write("data/new.txt", lines(40, "old") + "extra\n")
+        self.write("data/with space.txt", lines(3))
+        self.write("data/with\ttab.txt", lines(2))
+        self.write("data/blob.bin", b"\x00\x01\x02" * 10)
         self.commit()
         git_ = cph.Git(self.repo)
         stats = dict(cph.diff_numstat(git_, git_.commit("base"),
                                       git_.commit("HEAD")))
         self.assertEqual(stats, {
-            "anneal/data/new.txt": 1,
-            "anneal/data/with space.txt": 3,
-            "anneal/data/with\ttab.txt": 2,
-            "anneal/data/blob.bin": None,
+            "data/new.txt": 1,
+            "data/with space.txt": 3,
+            "data/with\ttab.txt": 2,
+            "data/blob.bin": None,
         })
 
     def test_over_budget_warns_without_failing(self):
-        self.write("anneal/data/big.txt", lines(BUDGET + 1))
+        self.write("data/big.txt", lines(BUDGET + 1))
         self.commit()
         code, report = self.run_json()
         self.assertEqual(code, 0, report)
@@ -282,7 +282,7 @@ class RepoTests(unittest.TestCase):
         self.assertTrue(report["review_size"]["over_budget"])
 
     def test_at_budget_is_silent(self):
-        self.write("anneal/data/big.txt", lines(BUDGET))
+        self.write("data/big.txt", lines(BUDGET))
         self.commit()
         code, report = self.run_json()
         self.assertEqual(code, 0, report)
@@ -290,8 +290,8 @@ class RepoTests(unittest.TestCase):
         self.assertFalse(report["review_size"]["over_budget"])
 
     def test_deletions_count(self):
-        self.write("anneal/data/old.txt", "")
-        self.write("anneal/data/big.txt", lines(BUDGET - 39))
+        self.write("data/old.txt", "")
+        self.write("data/big.txt", lines(BUDGET - 39))
         self.commit()
         _, report = self.run_json()
         self.assertEqual(report["review_size"]["reviewable_lines"],
@@ -299,10 +299,10 @@ class RepoTests(unittest.TestCase):
         self.assertEqual(len(self.size_warnings(report)), 1)
 
     def test_excluded_files_do_not_warn(self):
-        self.write("anneal/Cargo.lock", lines(5 * BUDGET))
-        self.write("anneal/tests/cargo-anneal/tests/fixtures/a/Proof.lean",
+        self.write("Cargo.lock", lines(5 * BUDGET))
+        self.write("tests/cargo-anneal/tests/fixtures/a/Proof.lean",
                    HEADER_LEAN + lines(5 * BUDGET, "--"))
-        self.write("anneal/data/small.txt", lines(10))
+        self.write("data/small.txt", lines(10))
         self.commit()
         code, report = self.run_json()
         self.assertEqual(code, 0, report)
@@ -315,8 +315,8 @@ class RepoTests(unittest.TestCase):
 
     def test_findings_keep_their_exit_code(self):
         # A new Python file without a license header is a finding.
-        self.write("anneal/ci/bad.py", "X = 1\n")
-        self.write("anneal/data/big.txt", lines(BUDGET + 1))
+        self.write("ci/bad.py", "X = 1\n")
+        self.write("data/big.txt", lines(BUDGET + 1))
         self.commit()
         code, report = self.run_json()
         self.assertEqual(code, 1)
@@ -326,7 +326,7 @@ class RepoTests(unittest.TestCase):
         self.assertEqual(len(self.size_warnings(report)), 1)
 
     def test_review_size_is_not_waivable(self):
-        self.write("anneal/data/big.txt", lines(BUDGET + 1))
+        self.write("data/big.txt", lines(BUDGET + 1))
         self.commit(MESSAGE.replace(
             "Agent-authored-by",
             "Skip-pr-hygiene: review-size -- split later\n"
@@ -339,8 +339,8 @@ class RepoTests(unittest.TestCase):
         self.assertEqual(len(self.size_warnings(report)), 1)
 
     def test_waiving_another_check_keeps_the_warning(self):
-        self.write("anneal/ci/bad.py", "X = 1\n")
-        self.write("anneal/data/big.txt", lines(BUDGET + 1))
+        self.write("ci/bad.py", "X = 1\n")
+        self.write("data/big.txt", lines(BUDGET + 1))
         self.commit(MESSAGE.replace(
             "Agent-authored-by",
             "Skip-pr-hygiene: header -- generated stub\n"
@@ -352,7 +352,7 @@ class RepoTests(unittest.TestCase):
         self.assertEqual(len(self.size_warnings(report)), 1)
 
     def test_text_mode(self):
-        self.write("anneal/data/big.txt", lines(BUDGET + 1))
+        self.write("data/big.txt", lines(BUDGET + 1))
         self.commit()
         res = self.run_script()
         self.assertEqual(res.returncode, 0, res.stderr)
@@ -361,7 +361,7 @@ class RepoTests(unittest.TestCase):
         self.assertNotIn("::warning", res.stdout)
 
     def test_github_actions_annotation(self):
-        self.write("anneal/data/big.txt", lines(BUDGET + 1))
+        self.write("data/big.txt", lines(BUDGET + 1))
         self.commit()
         res = self.run_script(env={"GITHUB_ACTIONS": "true"})
         self.assertEqual(res.returncode, 0, res.stderr)

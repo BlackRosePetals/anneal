@@ -47,7 +47,7 @@ class PrBodyCases:
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("anneal/docs/note.md", HEADER_MD + "\nA note.\n")
+        self.write("docs/note.md", HEADER_MD + "\nA note.\n")
         self.commit(self.MESSAGE)
 
     def body_file(self, text: str) -> str:
@@ -84,7 +84,7 @@ class PrBodyCases:
         self.assert_finding("pr-title", "differs", "--pr-title", "Other")
 
     def test_multi_commit_is_skipped_with_warning(self):
-        self.write("anneal/docs/note2.md", HEADER_MD + "\nB.\n")
+        self.write("docs/note2.md", HEADER_MD + "\nB.\n")
         self.commit()
         code, report = self.run_check("--pr-body-file", self.body_file("x"))
         self.assertEqual(code, 0, report)
@@ -129,10 +129,10 @@ class ReceiptCases:
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("anneal/trusted/lean/A.lean", HEADER_LEAN)
-        self.write("anneal/trusted/lean/B.lean", HEADER_LEAN)
-        self.write("anneal/ci/tool.py", HEADER_PY)
-        self.write("anneal/docs/guide.md", HEADER_MD)
+        self.write("trusted/lean/A.lean", HEADER_LEAN)
+        self.write("trusted/lean/B.lean", HEADER_LEAN)
+        self.write("ci/tool.py", HEADER_PY)
+        self.write("docs/guide.md", HEADER_MD)
         self.commit()
 
     def receipt(self, text: str) -> str:
@@ -156,7 +156,7 @@ class ReceiptCases:
         footer = (self.footer() if data is None else
                   f"<!-- anneal-receipt:v1 {json.dumps(data)} -->\n")
         return ("### Human review surface\n\n"
-                "- `anneal/trusted/lean/{A,B}.lean`: new definitions.\n\n"
+                "- `trusted/lean/{A,B}.lean`: new definitions.\n\n"
                 + footer)
 
     def test_emitted_footer_binds_tuple_and_surface(self):
@@ -166,8 +166,8 @@ class ReceiptCases:
         self.assertEqual(data["tree"], git(self.repo, "rev-parse",
                                            "HEAD^{tree}").strip())
         self.assertEqual(data["human_review_surface"], [
-            "anneal/ci/tool.py", "anneal/trusted/lean/A.lean",
-            "anneal/trusted/lean/B.lean"])
+            "ci/tool.py", "trusted/lean/A.lean",
+            "trusted/lean/B.lean"])
         self.assert_clean("--receipt-file", self.receipt(self.good()))
 
     def test_footer_count_json_and_keys(self):
@@ -210,10 +210,10 @@ class ReceiptCases:
 
     def test_footer_escapes_comment_close(self):
         footer = cph.receipt_footer("a" * 40, "a" * 40, "b" * 40, "c" * 40,
-                                    ["anneal/ci/x-->y.py"])
+                                    ["ci/x-->y.py"])
         self.assertEqual(footer.count("-->"), 1)
         data = json.loads(cph.RECEIPT_FOOTER_RE.search(footer).group(1))
-        self.assertEqual(data["human_review_surface"], ["anneal/ci/x-->y.py"])
+        self.assertEqual(data["human_review_surface"], ["ci/x-->y.py"])
 
     def test_shas_must_be_full_and_current(self):
         data = self.footer_data()
@@ -233,20 +233,20 @@ class ReceiptCases:
 
     def test_surface_must_be_complete_and_real(self):
         data = self.footer_data()
-        data["human_review_surface"].remove("anneal/ci/tool.py")
+        data["human_review_surface"].remove("ci/tool.py")
         f = self.assert_finding("receipt", "omits",
                                 "--receipt-file", self.receipt(self.good(data)))
-        self.assertIn("anneal/ci/tool.py", f["message"])
+        self.assertIn("ci/tool.py", f["message"])
         data = self.footer_data()
-        data["human_review_surface"] += ["anneal/ci/", "anneal/docs/other.md"]
+        data["human_review_surface"] += ["ci/", "docs/other.md"]
         f = self.assert_finding("receipt", "does not change",
                                 "--receipt-file", self.receipt(self.good(data)))
-        self.assertIn("anneal/ci/", f["message"])
+        self.assertIn("ci/", f["message"])
         # Listing a changed path outside the review surface is allowed.
         data = self.footer_data()
-        data["human_review_surface"].append("anneal/docs/guide.md")
+        data["human_review_surface"].append("docs/guide.md")
         self.assert_clean("--receipt-file", self.receipt(self.good(data)))
-        data["human_review_surface"] = "anneal/ci/tool.py"
+        data["human_review_surface"] = "ci/tool.py"
         self.assert_finding("receipt", "must be a list",
                             "--receipt-file", self.receipt(self.good(data)))
 

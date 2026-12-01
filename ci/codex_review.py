@@ -113,7 +113,7 @@ DELTA_DIRECTIVE_RE = re.compile(
     r"|implemented_by|csimp|ofReduceBool|trustCompiler)\b"
 )
 _DELTA_LEAN_EXTERN_RE = re.compile(r"\bextern\b")
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = Path(__file__).resolve().parents[1]
 GATE2_PRIOR_FINDING_STATUSES = frozenset({"closed", "still_open", "unclear"})
 # Deletions remove evidence from the comments API. Record each deletion as an
 # immutable, uniquely named commit status on Anneal's initial commit. This
@@ -601,14 +601,20 @@ def _matches_gate2_identity(payload, head, base_sha, tree_sha,
 # Rebase-only carry-forward. A base change may touch this PR file only when
 # the PR's own added and removed lines in it are unchanged: each line names
 # its file and digest, so a line's meaning does not depend on its context.
-CARRY_FORWARD_OVERLAP_PATHS = frozenset({"anneal/trusted/root-manifest.sha256"})
+CARRY_FORWARD_OVERLAP_PATHS = frozenset({
+    "trusted/root-manifest.sha256",
+    "anneal/trusted/root-manifest.sha256",
+})
 # Base changes to the rules that govern reviews (or to this evaluator)
 # always need a new review: CI cannot tell whether they got stricter.
 CARRY_FORWARD_POLICY_PATHS = frozenset({
     ".gemini/styleguide.md", "anneal/.gemini/styleguide.md",
+    "docs/codex-review.md", "docs/review-policy-design.md",
+    "docs/rustc-workarounds.md", "docs/trust-model.md",
     "anneal/docs/codex-review.md", "anneal/docs/review-policy-design.md",
     "anneal/docs/rustc-workarounds.md", "anneal/docs/trust-model.md",
-    "anneal/ci/codex_review.py",
+    "ci/codex_review.py", "anneal/ci/codex_review.py",
+    "META_PRINCIPLES.md", "PRINCIPLES.md", "THREAT_MODEL.md",
     "anneal/META_PRINCIPLES.md", "anneal/PRINCIPLES.md",
     "anneal/THREAT_MODEL.md",
 })
@@ -632,6 +638,8 @@ CI_POLICY_CONFIG_PATHS = frozenset({"ci/checks.toml", ".github/CODEOWNERS"})
 # every dot-prefixed path).
 DELTA_PROTECTED_PATHS = CARRY_FORWARD_POLICY_PATHS | CI_POLICY_CONFIG_PATHS | frozenset({
     "cargo.sh", "zerocopy/cargo.sh",
+    "theory/bundle-manifest.json",
+    "tests/cargo-anneal/tests/fixtures/starnix/source.json",
     "anneal/theory/bundle-manifest.json",
     "anneal/tests/cargo-anneal/tests/fixtures/starnix/source.json",
 })
@@ -647,7 +655,7 @@ DELTA_PROTECTED_BASENAME_PREFIXES = (
     "lakefile", "lean-toolchain", "rust-toolchain",
 )
 DELTA_PROTECTED_PREFIXES = CARRY_FORWARD_POLICY_PREFIXES + (
-    "anneal/trusted/",
+    "trusted/", "anneal/trusted/",
     "anneal/ci/", "ci/", "zerocopy/ci/",
     "anneal/vendor/", "vendor/", "zerocopy/vendor/",
     "zerocopy/zerocopy-derive/", "zerocopy-derive/",
@@ -660,6 +668,7 @@ DELTA_PROTECTED_SUFFIXES = (
     ".nix", ".yml", ".yaml",
 )
 DELTA_TIER1_CODE_PREFIXES = (
+    "theory/", "correspondence/", "crates/",
     "anneal/theory/", "anneal/correspondence/", "anneal/tests/", "exocrate/",
     "verification/", "zerocopy/", "src/", "tests/",
 )

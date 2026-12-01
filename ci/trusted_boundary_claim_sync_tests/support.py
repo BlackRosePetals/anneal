@@ -16,16 +16,16 @@ import tempfile
 from test_lean_template_hygiene import strip_lean_comments_and_strings
 
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-TRUSTED_BOUNDARY = REPO_ROOT / "anneal" / "trusted" / "audit" / "TrustedBoundary.lean"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TRUSTED_BOUNDARY = REPO_ROOT / "trusted" / "audit" / "TrustedBoundary.lean"
 INSTALLED_SMOKE = (
-    REPO_ROOT / "anneal" / "tests" / "cargo-anneal" / "tests" / "installed_smoke.rs"
+    REPO_ROOT / "tests" / "cargo-anneal" / "tests" / "installed_smoke.rs"
 )
 BOUNDARY_AUDIT = (
-    REPO_ROOT / "anneal" / "tests" / "audit" / "tests" / "boundary_audit.rs"
+    REPO_ROOT / "tests" / "audit" / "tests" / "boundary_audit.rs"
 )
 MIR_WP_FIXTURE = (
-    REPO_ROOT / "anneal" / "tests" / "testkit" / "src" / "mir_wp_fixture.rs"
+    REPO_ROOT / "tests" / "testkit" / "src" / "mir_wp_fixture.rs"
 )
 
 # Meta-claim helper bindings referenced inside `reqConsts` lists rather than

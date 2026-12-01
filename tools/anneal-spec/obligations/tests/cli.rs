@@ -281,6 +281,13 @@ fn ratchet_exit_codes() {
 
 /// The `zerocopy` crate root.
 fn zerocopy() -> PathBuf {
+    if let Some(root) = std::env::var_os("ANNEAL_ZEROCOPY_ROOT") {
+        return PathBuf::from(root);
+    }
+    let opt = PathBuf::from("/opt/zerocopy-dogfood/zerocopy");
+    if opt.is_dir() {
+        return opt;
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../zerocopy")
 }
 

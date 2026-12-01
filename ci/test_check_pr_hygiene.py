@@ -109,7 +109,7 @@ class PrTitlePolicyTests(PrTitlePolicyCases, RepoTestCase):
 
 class RepositoryTreeTests(unittest.TestCase):
     def test_checked_in_tree_passes_tree_checks(self):
-        repo = Path(__file__).resolve().parents[2]
+        repo = Path(__file__).resolve().parents[1]
         if not (repo / ".git").exists():
             self.skipTest("not running from a Git checkout")
         res = subprocess.run(

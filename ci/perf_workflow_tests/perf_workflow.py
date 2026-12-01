@@ -55,7 +55,7 @@ class PerfWorkflowStaticCases:
         jobs = self.workflow["jobs"]
         self.assertEqual(list(jobs.keys()), ["collect-and-publish"])
         job = jobs["collect-and-publish"]
-        self.assertEqual(job["if"], "github.repository == 'google/zerocopy'")
+        self.assertEqual(job["if"], "github.repository == 'google/anneal'")
         self.assertEqual(job["runs-on"], "ubuntu-24.04")
         self.assertEqual(job["timeout-minutes"], "45")
         self.assertEqual(job["permissions"], {"contents": "write"})

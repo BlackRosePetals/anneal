@@ -22,8 +22,8 @@ import perf_tracking
 
 CI_DIR = Path(__file__).resolve().parent.parent
 ANNEAL_DIR = CI_DIR.parent
-WORKFLOW_PATH = ANNEAL_DIR.parent / ".github/workflows/anneal-perf.yml"
-DOCS_WORKFLOW_PATH = ANNEAL_DIR.parent / ".github/workflows/docs.yml"
+WORKFLOW_PATH = ANNEAL_DIR / ".github/workflows/anneal-perf.yml"
+DOCS_WORKFLOW_PATH = ANNEAL_DIR / ".github/workflows/docs.yml"
 BUDGETS_PATH = CI_DIR / "perf_budgets.json"
 
 

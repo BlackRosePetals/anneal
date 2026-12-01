@@ -119,12 +119,12 @@ class ScanTextTests(unittest.TestCase):
 
 class ScopeTests(unittest.TestCase):
     def test_scope(self):
-        self.assertTrue(cph.workaround_in_scope("anneal/trusted/rustc-capture/src/x.rs"))
-        self.assertTrue(cph.workaround_in_scope("anneal/ci/x.py"))
-        self.assertFalse(cph.workaround_in_scope("anneal/docs/rustc-workarounds.md"))
-        self.assertFalse(cph.workaround_in_scope("anneal/vendor/lean-miri/x.lean"))
-        self.assertFalse(cph.workaround_in_scope("src/lib.rs"))
-        self.assertFalse(cph.workaround_in_scope("anneal/README"))
+        self.assertTrue(cph.workaround_in_scope("trusted/rustc-capture/src/x.rs"))
+        self.assertTrue(cph.workaround_in_scope("ci/x.py"))
+        self.assertFalse(cph.workaround_in_scope("docs/rustc-workarounds.md"))
+        self.assertFalse(cph.workaround_in_scope("vendor/lean-miri/x.lean"))
+        self.assertFalse(cph.workaround_in_scope("vendor/other/lib.rs"))
+        self.assertFalse(cph.workaround_in_scope("README"))
 
     def test_own_sources_hold_no_literal_tag(self):
         for path in (SCRIPT, SCRIPT.with_name("check_pr_hygiene.py"),
@@ -183,15 +183,15 @@ class CliTests(unittest.TestCase):
         self.repo = Path(self._tmp.name) / "repo"
         self.repo.mkdir()
         git(self.repo, "init", "-q")
-        self.write("anneal/trusted/rustc-capture/src/ir.rs",
+        self.write("trusted/rustc-capture/src/ir.rs",
                    f'pub const COMPILER_COMMIT: &str = "{SHA}";\n')
-        self.write("anneal/trusted/rustc-capture/src/a.rs",
+        self.write("trusted/rustc-capture/src/a.rs",
                    f"// {T}(#4364): first\nfn a() {{}}\n")
-        self.write("anneal/ci/b.py", f"# {T}(#4365): second\n")
-        self.write("anneal/docs/rustc-workarounds.md",
+        self.write("ci/b.py", f"# {T}(#4365): second\n")
+        self.write("docs/rustc-workarounds.md",
                    f"Example: `// {T}(#PENDING): s`\n")
-        self.write("anneal/vendor/lean-miri/x.lean", f"-- {T}(#PENDING): s\n")
-        self.write("src/lib.rs", f"// {T}(#PENDING): s\n")
+        self.write("vendor/lean-miri/x.lean", f"-- {T}(#PENDING): s\n")
+        self.write("vendor/other/lib.rs", f"// {T}(#PENDING): s\n")
         self.commit()
 
     def tearDown(self) -> None:
@@ -222,8 +222,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(report["compiler_commit"], SHA)
         self.assertEqual(
             [(a["path"], a["issue"]) for a in report["anchors"]],
-            [("anneal/ci/b.py", 4365),
-             ("anneal/trusted/rustc-capture/src/a.rs", 4364)])
+            [("ci/b.py", 4365),
+             ("trusted/rustc-capture/src/a.rs", 4364)])
         self.assertEqual(report["head"], git(
             self.repo, "rev-parse", "HEAD").strip())
 
@@ -233,36 +233,36 @@ class CliTests(unittest.TestCase):
         self.assertIn("2 well-formed", res.stdout)
         res = self.run_cli("--bump")
         self.assertEqual(res.returncode, 0)
-        self.assertIn("| #4364 | `anneal/trusted/rustc-capture/src/a.rs:1` "
+        self.assertIn("| #4364 | `trusted/rustc-capture/src/a.rs:1` "
                       "| first |  |  |", res.stdout)
-        self.assertIn("| #4365 | `anneal/ci/b.py:1` | second |", res.stdout)
+        self.assertIn("| #4365 | `ci/b.py:1` | second |", res.stdout)
 
     def test_findings_exit_1_and_bump_still_prints(self):
-        self.write("anneal/ci/c.sh", f"# {T}(#PENDING): later\n")
+        self.write("ci/c.sh", f"# {T}(#PENDING): later\n")
         self.commit()
         res = self.run_cli("--json")
         self.assertEqual(res.returncode, 1)
         report = json.loads(res.stdout)
         self.assertFalse(report["ok"])
         self.assertEqual([(f["path"], f["line"]) for f in report["findings"]],
-                         [("anneal/ci/c.sh", 1)])
+                         [("ci/c.sh", 1)])
         res = self.run_cli("--bump")
         self.assertEqual(res.returncode, 1)
         self.assertIn("| #4364 |", res.stdout)
-        self.assertIn("anneal/ci/c.sh:1", res.stderr)
+        self.assertIn("ci/c.sh:1", res.stderr)
 
     def test_scans_the_committed_tree_not_the_worktree(self):
         first = git(self.repo, "rev-parse", "HEAD").strip()
-        self.write("anneal/ci/d.py", f"# {T}(#PENDING): uncommitted\n")
+        self.write("ci/d.py", f"# {T}(#PENDING): uncommitted\n")
         self.assertEqual(self.run_cli().returncode, 0)
         self.commit()
         self.assertEqual(self.run_cli().returncode, 1)
         self.assertEqual(self.run_cli("--head", first).returncode, 0)
 
     def test_symlinks_are_skipped(self):
-        target = self.repo / "outside.rs"
+        target = self.repo / "vendor/outside.rs"
         target.write_text(f"// {T}(#PENDING): s\n", encoding="utf-8")
-        (self.repo / "anneal/ci/link.rs").symlink_to(target)
+        (self.repo / "ci/link.rs").symlink_to(target)
         self.commit()
         res = self.run_cli("--json")
         self.assertEqual(res.returncode, 0, res.stdout)

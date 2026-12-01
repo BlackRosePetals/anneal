@@ -132,12 +132,12 @@ class SmokeAndSpecCases:
         self.assertEqual(check["caches"], ["anneal-spec-cargo-v1"])
         self.assertEqual(
             self.checks_cfg["caches"]["anneal-spec-cargo-v1"]["cargo_locked"],
-            {"workspace": "anneal/tools/anneal-spec/Cargo.toml"},
+            {"workspace": "tools/anneal-spec/Cargo.toml"},
         )
         self.assertIn(
             {
                 "kind": "cargo_workspace",
-                "manifest_path": "anneal/tools/anneal-spec/Cargo.toml",
+                "manifest_path": "tools/anneal-spec/Cargo.toml",
             },
             check["inputs"],
         )
@@ -146,7 +146,7 @@ class SmokeAndSpecCases:
             for entry in checks["anneal-ci-tests"]["inputs"]
             for glob in entry.get("include", [])
         ]
-        self.assertIn("ci/scripts/run_anneal_spec_check.sh", ci_test_globs)
+        self.assertIn("ci/**", ci_test_globs)
         script = (REPO_ROOT / "ci/scripts/run_anneal_spec_check.sh").read_text()
         self.assertIn("export CARGO_NET_OFFLINE=true", script)
         for needle in (
@@ -155,19 +155,15 @@ class SmokeAndSpecCases:
             '--src-root . --check "$unit" "$unit/spec.rs"',
         ):
             self.assertIn(needle, script)
-        # Inline specifications live in `zerocopy/src`. The verifier checks
-        # `spec_sources.json` units in installed-smoke, and this check's
-        # golden tests lower them too, so both must rerun when it changes.
+        # Inline specifications live in the pinned zerocopy dogfood checkout
+        # baked into the image, so both checks must rerun when its pin changes.
         for check_id in ("anneal-installed-smoke", "tools-anneal-spec"):
             globs = [
                 glob
                 for entry in checks[check_id]["inputs"]
                 for glob in entry.get("include", [])
             ]
-            self.assertIn("zerocopy/src/**", globs, check_id)
-            # Both lower inline specifications against the generated modules
-            # checked in under `zerocopy/proofs`.
-            self.assertIn("zerocopy/proofs/**", globs, check_id)
+            self.assertIn("ci/pins/zerocopy-dogfood.json", globs, check_id)
 
     def test_tools_anneal_scaffold_check_is_scoped_and_offline(self):
         checks = {c["id"]: c for c in self.checks_cfg["checks"]}
@@ -178,12 +174,12 @@ class SmokeAndSpecCases:
         self.assertEqual(check["caches"], ["anneal-scaffold-cargo-v1"])
         self.assertEqual(
             self.checks_cfg["caches"]["anneal-scaffold-cargo-v1"]["cargo_locked"],
-            {"workspace": "anneal/tools/anneal-scaffold/Cargo.toml"},
+            {"workspace": "tools/anneal-scaffold/Cargo.toml"},
         )
         self.assertIn(
             {
                 "kind": "cargo_workspace",
-                "manifest_path": "anneal/tools/anneal-scaffold/Cargo.toml",
+                "manifest_path": "tools/anneal-scaffold/Cargo.toml",
             },
             check["inputs"],
         )
@@ -192,9 +188,9 @@ class SmokeAndSpecCases:
         ]
         # The unit tests read these trusted sources to catch drift.
         for path in (
-            "anneal/trusted/rustc-capture/src/ir.rs",
-            "anneal/trusted/rustc-capture/src/lean.rs",
-            "anneal/trusted/cargo-anneal/src/verify.rs",
+            "trusted/rustc-capture/src/ir.rs",
+            "trusted/rustc-capture/src/lean.rs",
+            "trusted/cargo-anneal/src/verify.rs",
         ):
             self.assertIn(path, globs)
         ci_test_globs = [
@@ -202,7 +198,7 @@ class SmokeAndSpecCases:
             for entry in checks["anneal-ci-tests"]["inputs"]
             for glob in entry.get("include", [])
         ]
-        self.assertIn("ci/scripts/run_anneal_scaffold_check.sh", ci_test_globs)
+        self.assertIn("ci/**", ci_test_globs)
         script = (REPO_ROOT / "ci/scripts/run_anneal_scaffold_check.sh").read_text()
         self.assertIn("export CARGO_NET_OFFLINE=true", script)
         for needle in (
@@ -220,25 +216,25 @@ class SmokeAndSpecCases:
         self.assertEqual(check["caches"], ["anneal-cpp-cargo-v1"])
         self.assertEqual(
             self.checks_cfg["caches"]["anneal-cpp-cargo-v1"]["cargo_locked"],
-            {"workspace": "anneal/tools/anneal-cpp/Cargo.toml"},
+            {"workspace": "tools/anneal-cpp/Cargo.toml"},
         )
         self.assertIn(
             {
                 "kind": "cargo_workspace",
-                "manifest_path": "anneal/tools/anneal-cpp/Cargo.toml",
+                "manifest_path": "tools/anneal-cpp/Cargo.toml",
             },
             check["inputs"],
         )
         globs = [
             glob for entry in check["inputs"] for glob in entry.get("include", [])
         ]
-        self.assertIn("anneal/tools/anneal-cpp/lower-cpp/tests/**", globs)
+        self.assertIn("tools/anneal-cpp/lower-cpp/tests/**", globs)
         ci_test_globs = [
             glob
             for entry in checks["anneal-ci-tests"]["inputs"]
             for glob in entry.get("include", [])
         ]
-        self.assertIn("ci/scripts/run_anneal_cpp_check.sh", ci_test_globs)
+        self.assertIn("ci/**", ci_test_globs)
         script = (REPO_ROOT / "ci/scripts/run_anneal_cpp_check.sh").read_text()
         self.assertIn("export CARGO_NET_OFFLINE=true", script)
         for needle in (
@@ -250,7 +246,7 @@ class SmokeAndSpecCases:
     def test_tools_anneal_spec_freshness_skips_spec_sources_units(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            units = root / "anneal/tools/anneal-spec/tests/zerocopy"
+            units = root / "tools/anneal-spec/tests/zerocopy"
             for name in ("01_companion", "02_inline", "03_inline_link"):
                 (units / name).mkdir(parents=True)
             (units / "01_companion/spec.rs").write_text("")
@@ -301,7 +297,7 @@ class SmokeAndSpecCases:
     def test_tools_anneal_spec_freshness_allows_no_companion_units(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "anneal/tools/anneal-spec").mkdir(parents=True)
+            (root / "tools/anneal-spec").mkdir(parents=True)
             log = root / "cargo.log"
             stub = root / "bin/cargo"
             stub.parent.mkdir()

@@ -773,14 +773,14 @@ class GuardMutationUnitTests(unittest.TestCase):
 
     def test_checks_toml_wires_guard_mutation(self):
         checks_cfg = tomllib.loads(
-            (ANNEAL_ROOT.parent / "ci/checks.toml").read_text(encoding="utf-8")
+            (ANNEAL_ROOT / "ci/checks.toml").read_text(encoding="utf-8")
         )
         checks_by_id = {c["id"]: c for c in checks_cfg["checks"]}
         self.assertIn("anneal-guard-mutation", checks_by_id)
         gm_chk = checks_by_id["anneal-guard-mutation"]
         self.assertEqual(gm_chk.get("image"), "anneal-tc")
         self.assertEqual(gm_chk.get("sandbox"), "nested_bwrap")
-        self.assertEqual(gm_chk.get("workdir"), "anneal")
+        self.assertNotIn("workdir", gm_chk)
         self.assertNotIn("events", gm_chk)
         self.assertEqual(
             gm_chk.get("command"),
@@ -792,10 +792,10 @@ class GuardMutationUnitTests(unittest.TestCase):
             for pat in sel.get("include", [])
         }
         for required_pat in (
-            "anneal/ci/check_guard_mutation.py",
-            "anneal/ci/fixtures/guard_mutation/**",
-            "anneal/trusted/lean/**",
-            "anneal/trusted/audit/TrustedBoundary.lean",
+            "ci/check_guard_mutation.py",
+            "ci/fixtures/guard_mutation/**",
+            "trusted/lean/**",
+            "trusted/audit/TrustedBoundary.lean",
         ):
             self.assertIn(required_pat, gm_includes)
 

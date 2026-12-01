@@ -41,7 +41,7 @@ class WaiverCases:
     """Test methods of `WaiverTests`."""
 
     def add_long_line(self) -> None:
-        self.write("anneal/docs/note.md", HEADER_MD + "\n" + LONG_LINE)
+        self.write("docs/note.md", HEADER_MD + "\n" + LONG_LINE)
 
     def amend(self, message: str) -> str:
         """Rewrite the tip commit, as an author revising a waiver would."""
@@ -61,7 +61,7 @@ class WaiverCases:
         self.assertEqual(
             [(w["check"], w["path"], w["line"], w["reason"])
              for w in report["waived_findings"]],
-            [("wrap", "anneal/docs/note.md", 9,
+            [("wrap", "docs/note.md", 9,
               "Generated text keeps source lines.")])
         self.assertEqual(report["opt_outs"], [{
             "checks": ["wrap"],
@@ -80,7 +80,7 @@ class WaiverCases:
 
     def test_lines_are_unioned_and_only_named_checks_are_waived(self):
         self.add_long_line()
-        self.write("anneal/ci/bad.py", "X = 1\n")
+        self.write("ci/bad.py", "X = 1\n")
         self.commit(waiver_message(WAIVE_WRAP))
         code, report = self.run_check()
         self.assertEqual(code, 1)
@@ -101,7 +101,7 @@ class WaiverCases:
     def test_waiver_covers_commit_messages_across_the_range(self):
         self.add_long_line()
         self.commit("[ci] Subject that ends with a period.\n\n" + TRAILER)
-        self.write("anneal/docs/other.md", HEADER_MD + "\nShort.\n")
+        self.write("docs/other.md", HEADER_MD + "\nShort.\n")
         self.commit(waiver_message(
             "Skip-pr-hygiene: commit-message,wrap -- Imported history."))
         report = self.assert_clean()
@@ -121,7 +121,7 @@ class WaiverCases:
                          ["wrap"])
 
     def test_waiver_without_any_finding_fails(self):
-        self.write("anneal/docs/note.md", HEADER_MD + "\nShort.\n")
+        self.write("docs/note.md", HEADER_MD + "\nShort.\n")
         self.commit(waiver_message(WAIVE_WRAP))
         f = self.assert_finding("skip-pr-hygiene", "no findings to waive")
         self.assertEqual(f["line"], 5)
@@ -220,7 +220,7 @@ class WaiverCases:
         # Commits outside Anneal paths are scanned too.
         self.write("README.md", "Root readme.\n")
         early = self.commit(waiver_message(WAIVE_WRAP))
-        self.write("anneal/docs/other.md", HEADER_MD + "\nShort.\n")
+        self.write("docs/other.md", HEADER_MD + "\nShort.\n")
         self.commit(waiver_message(WAIVE_WRAP))
         code, report = self.run_check()
         self.assertEqual(code, 1)
@@ -242,7 +242,7 @@ class WaiverCases:
             "    " + WAIVE_WRAP + "\n\n"
         )
         self.commit(waiver_message(body=doc))
-        self.write("anneal/docs/other.md", HEADER_MD + "\nShort.\n")
+        self.write("docs/other.md", HEADER_MD + "\nShort.\n")
         self.commit(waiver_message(body=doc))
         code, report = self.run_check()
         # Neither commit waives or misplaces anything, so only the long
@@ -268,8 +268,8 @@ class WaiverCases:
                        if ln.startswith("::")]
         self.assertEqual(len(annotations), 1, res.stdout)
         self.assertTrue(annotations[0].startswith(
-            "::warning file=anneal/docs/note.md,line=9,"
-            "title=PR hygiene waived%3A wrap::[wrap] anneal/docs/note.md:9: "),
+            "::warning file=docs/note.md,line=9,"
+            "title=PR hygiene waived%3A wrap::[wrap] docs/note.md:9: "),
             annotations[0])
         self.assertIn("Keeps 100%25 of | generated <rows>.", annotations[0])
         self.assertIn("PR hygiene checks passed (1 waived).", res.stdout)
@@ -277,13 +277,13 @@ class WaiverCases:
         self.assertTrue(text.startswith("Earlier step output.\n"))
         self.assertIn("| Check | Location | Finding | Reason |", text)
         self.assertIn(
-            "| wrap | anneal/docs/note.md:9 | 99 columns; wrap prose at 80 "
+            "| wrap | docs/note.md:9 | 99 columns; wrap prose at 80 "
             "columns | Keeps 100% of &#124; generated &lt;rows&gt;. |", text)
 
     def test_commit_message_annotation_has_no_file(self):
         self.add_long_line()
         self.commit("[ci] Subject with a period.\n\n" + TRAILER)
-        self.write("anneal/docs/other.md", HEADER_MD + "\nShort.\n")
+        self.write("docs/other.md", HEADER_MD + "\nShort.\n")
         self.commit(waiver_message(
             "Skip-pr-hygiene: commit-message,wrap -- Imported history."))
         res = subprocess.run(
@@ -302,7 +302,7 @@ class WaiverCases:
             "::warning title=PR hygiene waived%3A commit-message::"))
 
     def test_no_summary_without_waivers(self):
-        self.write("anneal/docs/note.md", HEADER_MD + "\nShort.\n")
+        self.write("docs/note.md", HEADER_MD + "\nShort.\n")
         self.commit()
         summary = self.repo.parent / "summary.md"
         code, _ = self.run_check(env={"GITHUB_STEP_SUMMARY": str(summary)})
@@ -362,9 +362,9 @@ class PrTitlePolicyCases:
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("anneal/docs/note.md", HEADER_MD + "\nA note.\n")
+        self.write("docs/note.md", HEADER_MD + "\nA note.\n")
         self.commit()
-        self.write("anneal/docs/note2.md", HEADER_MD + "\nB.\n")
+        self.write("docs/note2.md", HEADER_MD + "\nB.\n")
         self.commit()
 
     def test_forbidden_title_fails_on_multi_commit_pr(self):

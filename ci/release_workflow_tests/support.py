@@ -20,7 +20,7 @@ import tempfile
 from anneal_ci_lib import WorkflowRepoFixture, load_workflow, sha256_bytes
 
 
-WORKFLOWS = Path(__file__).resolve().parents[3] / ".github/workflows"
+WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
 PUBLISH_ACTION = "./.github/actions/publish-github-release"
 UPLOAD_ACTION = "./.github/actions/upload-file-artifact"
 DOWNLOAD_ACTION = "./.github/actions/download-artifact-with-retry"

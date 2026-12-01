@@ -53,6 +53,13 @@ const USIZE_POINTER_METADATA_SPEC: &str = "anneal::external_spec! {
 
 /// The `zerocopy` source root, from which inline specifications lower.
 fn zerocopy_src() -> std::path::PathBuf {
+    if let Some(root) = std::env::var_os("ANNEAL_ZEROCOPY_ROOT") {
+        return std::path::PathBuf::from(root).join("src");
+    }
+    let opt = std::path::PathBuf::from("/opt/zerocopy-dogfood/zerocopy/src");
+    if opt.is_dir() {
+        return opt;
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../zerocopy/src")
 }
 

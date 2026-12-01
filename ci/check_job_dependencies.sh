@@ -30,8 +30,6 @@ report_failure() {
 # `../.github/workflows/` are statically validated by `ci-core verify-repo`).
 shopt -s nullglob
 workflows=(
-  ../.github/workflows/*.yml
-  ../.github/workflows/*.yaml
   .github/workflows/*.yml
   .github/workflows/*.yaml
 )
@@ -85,9 +83,6 @@ for i in "${workflows[@]}"; do
 
   all_jobs=$(yq -r '.jobs | keys | .[]' "$i")
   if [ -z "$all_jobs" ] || ! grep -Fxq 'all-jobs-succeed' <<< "$all_jobs"; then
-    if [[ "$i" == .github/workflows/* ]]; then
-      report_failure "$i: missing required all-jobs-succeed job"
-    fi
     continue
   fi
 

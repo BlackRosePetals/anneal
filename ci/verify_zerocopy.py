@@ -3192,21 +3192,32 @@ def run_suite(arguments, work_dir, *, repo_root=None):
     return summary
 
 
+def _default_zerocopy_root(anneal_root):
+    env_root = os.environ.get("ANNEAL_ZEROCOPY_ROOT")
+    if env_root:
+        return Path(env_root)
+    opt_root = Path("/opt/zerocopy-dogfood/zerocopy")
+    if opt_root.is_dir():
+        return opt_root
+    return anneal_root.parent / "zerocopy"
+
+
 def main(argv=None):
     anneal_root = anneal_ci_lib.default_anneal_root(__file__)
-    repo_root = anneal_root.parent
+    zc_root = _default_zerocopy_root(anneal_root)
+    repo_root = zc_root.parent
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--proofs-dir",
         type=Path,
-        default=repo_root / "zerocopy/proofs",
+        default=zc_root / "proofs",
         help="Path to zerocopy/proofs directory",
     )
     parser.add_argument(
         "--src-dir",
         type=Path,
-        default=repo_root / "zerocopy/src",
+        default=zc_root / "src",
         help="Path to zerocopy/src directory",
     )
     parser.add_argument(

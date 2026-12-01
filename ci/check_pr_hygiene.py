@@ -97,15 +97,15 @@ PROSE_LIMIT = 80
 AGENTS_BUDGET = 32768
 DEFAULT_GLOBAL_AGENTS_BYTES = "1024"
 
-ANNEAL = "anneal/"
+ANNEAL = ""
 # Pinned upstream content keeps its own conventions.
-EXCLUDED_PREFIXES = ("anneal/vendor/",)
-# Commits touching these paths follow Anneal's commit-message rules.
-COMMIT_SCOPE_PREFIXES = (ANNEAL, ".github/workflows/anneal", "zerocopy/proofs/")
+EXCLUDED_PREFIXES = ("vendor/",)
+# Commits touching non-excluded paths follow Anneal's commit-message rules.
+COMMIT_SCOPE_PREFIXES = (ANNEAL,)
 
 CRR_BEGIN = "<!-- code-review-rules:begin -->"
 CRR_END = "<!-- code-review-rules:end -->"
-CRR_FILES = ("anneal/AGENTS.md", "anneal/.gemini/styleguide.md")
+CRR_FILES = ("AGENTS.md", ".gemini/styleguide.md")
 
 SHA40_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
 REVIEW_ROUND_RE = re.compile(r"\bG\d-R\d+\b")
@@ -166,17 +166,17 @@ HEADER_EXTS = (
 # Files whose format forbids a leading comment or that are rendered verbatim
 # as a package README.
 HEADER_EXEMPT_NAMES = {"SKILL.md", "CLAUDE.md"}
-HEADER_EXEMPT_PATHS = {"anneal/README.md"}
+HEADER_EXEMPT_PATHS = {"README.md"}
 # The package README keeps one source line per paragraph.
-WRAP_EXEMPT_PATHS = {"anneal/README.md"}
+WRAP_EXEMPT_PATHS = {"README.md"}
 LICENSE_LINE_RE = re.compile(
     r"Copyright \d{4} The Fuchsia Authors|<LICENSE-(?:BSD|APACHE|MIT)"
     r"|This file may not be copied, modified, or distributed"
 )
 
 TRUSTED_CITATION_PREFIXES = (
-    "anneal/trusted/lean/",
-    "anneal/trusted/rustc-capture/",
+    "trusted/lean/",
+    "trusted/rustc-capture/",
 )
 UPSTREAM_LINK_RE = re.compile(
     r"github\.com/rust-lang/(rust|reference)/(?:blob|tree|raw|commit|blame)/"
@@ -228,16 +228,16 @@ REVIEW_SIZE_BUDGET = 800
 # alone; whether Gate 2 actually reviews one as fixture-light also depends
 # on its content.
 SIZE_GENERATED_PATHS = frozenset({
-    "anneal/trusted/cargo-anneal/src/bundled_resources.rs",
-    "anneal/trusted/root-manifest.sha256",
+    "trusted/cargo-anneal/src/bundled_resources.rs",
+    "trusted/root-manifest.sha256",
 })
 SIZE_GENERATED_NAMES = frozenset({"bundled_theory.json"})
 SIZE_LOCK_NAMES = frozenset({
     "Cargo.lock", "flake.lock", "lake-manifest.json", "foundation-lock.json",
 })
 FIXTURE_ROOTS = (
-    "anneal/tests/cargo-anneal/tests/fixtures/",
-    "anneal/tests/corpora/scalar_specs/",
+    "tests/cargo-anneal/tests/fixtures/",
+    "tests/corpora/scalar_specs/",
     "zerocopy/proofs/",
 )
 FIXTURE_NAME_RE = re.compile(r"^[A-Za-z0-9_]*(?:Proof|Lemmas)\.lean$")
@@ -246,7 +246,7 @@ FIXTURE_NEVER_SEGMENT_RE = re.compile(
     r"|skills|trusted)(?:/|$)"
 )
 FIXTURE_CORPORA_RE = re.compile(
-    r"^anneal/tests/corpora/scalar_specs/[^/]+/Proof\.lean$")
+    r"^tests/corpora/scalar_specs/[^/]+/Proof\.lean$")
 FIXTURE_ZEROCOPY_RE = re.compile(r"^zerocopy/proofs/[^/]+/[^/]+\.lean$")
 SIZE_CATEGORIES = ("generated", "lock", "vendor", "fixture", "binary")
 
@@ -1443,7 +1443,7 @@ def size_exclusion(path: str) -> str | None:
             and ".." not in Path(path).parts and "\\" not in path
             and not FIXTURE_NEVER_SEGMENT_RE.search(path)
             and FIXTURE_NAME_RE.fullmatch(name)
-            and (not path.startswith("anneal/tests/corpora/")
+            and (not path.startswith("tests/corpora/")
                  or FIXTURE_CORPORA_RE.fullmatch(path))
             and (not path.startswith("zerocopy/proofs/")
                  or FIXTURE_ZEROCOPY_RE.fullmatch(path))):
@@ -1791,7 +1791,7 @@ def agents_budget_findings(git: Git, head: str) -> list[Finding]:
         meta, path = entry.split("\t", 1)
         if Path(path).name not in ("AGENTS.md", "AGENTS.override.md"):
             continue
-        if "/" in path and not path.startswith(ANNEAL):
+        if path.startswith(EXCLUDED_PREFIXES):
             continue
         size = meta.split()[3]
         if size.isdigit():
@@ -2038,7 +2038,7 @@ def check(
     commits = load_commits(git, merge_base, head)
     meta["commits"] = [c.sha for c in commits]
     for c in commits:
-        if not any(p.startswith(COMMIT_SCOPE_PREFIXES) for p in c.paths):
+        if not any(in_anneal_scope(p) for p in c.paths):
             report.warnings.append(Finding(
                 "commit-message", "skipped: touches no Anneal paths",
                 f"commit {c.sha[:12]}",
