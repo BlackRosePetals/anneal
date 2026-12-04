@@ -5365,6 +5365,23 @@ mod tests {
             req.modules.extend(self.theory_modules.iter().cloned());
         }
 
+        fn checker(&self, lean: &Path) -> Checker {
+            let mut checker = Checker::new(&self.root, Some(lean)).unwrap();
+            checker.set_use_olean_cache(true);
+            if let Some(install_root) =
+                std::env::var_os("ANNEAL_TEST_INSTALL_ROOT").filter(|v| !v.is_empty())
+                && let (Ok(canon_root), Ok(canon_lean)) =
+                    (fs::canonicalize(&install_root), fs::canonicalize(lean))
+                && canon_lean.starts_with(&canon_root)
+            {
+                let pb = canon_root.join("share/anneal/prebuilt");
+                if pb.join("manifest.json").is_file() {
+                    checker.set_prebuilt_olean_dir(Some(pb));
+                }
+            }
+            checker
+        }
+
         /// Assert that `sources`, `compiled_lib_dir`, and optional `export_dir`
         /// retain every module in `expected_retained` and prune every other
         /// bundled `Anneal.*` theory module (plus `extra_unimported`), without
@@ -5789,7 +5806,7 @@ mod tests {
         //    neither is compiled nor listed in provenance (`sources`).
         let mut req_unimported = minimal_request(&base.join("unimported"), None);
         attach_mir_wp_and_unused(&mut req_unimported, false);
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report_unimported = checker.run_target(&req_unimported).unwrap();
         assert_eq!(report_unimported["replay"], Json::Bool(true));
         assert_eq!(report_unimported["exactType"], Json::Bool(true));
@@ -5976,7 +5993,7 @@ mod tests {
         //    neither is compiled nor listed in provenance (`sources`).
         let mut req_no_bv = minimal_request(&base.join("no-bv"), None);
         attach_bundled_theory(&mut req_no_bv, false);
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report_no_bv = checker.run_target(&req_no_bv).unwrap();
         assert_eq!(report_no_bv["replay"], Json::Bool(true));
         assert_eq!(report_no_bv["exactType"], Json::Bool(true));
@@ -6284,7 +6301,7 @@ mod tests {
         );
         bundle.attach(&mut req, false);
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -6402,7 +6419,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -6544,7 +6561,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -6658,7 +6675,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -6807,7 +6824,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -6947,7 +6964,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -7049,7 +7066,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -7120,7 +7137,7 @@ mod tests {
             ],
         );
         bundle.attach(&mut req_missing, true);
-        let mut checker_missing = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker_missing = bundle.checker(&lean);
         let err_missing = checker_missing.run_target(&req_missing).unwrap_err();
         assert_eq!(err_missing.code, 1, "expected elaboration failure: {err_missing}");
         assert_eq!(err_missing.phase, "compile-Captured", "{err_missing}");
@@ -7225,7 +7242,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -7324,7 +7341,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -7733,7 +7750,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -7834,7 +7851,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -8015,7 +8032,7 @@ mod tests {
             role: TargetRole::Proof,
         });
 
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report = checker.run_target(&req).unwrap();
         assert_eq!(report["replay"], Json::Bool(true));
         assert_eq!(report["exactType"], Json::Bool(true));
@@ -8353,7 +8370,7 @@ theorem Proof.verify : Expected.claim := by
             ],
         );
         bundle.attach(&mut req_safe, true);
-        let mut checker = Checker::new(&bundle.root, Some(&lean)).unwrap();
+        let mut checker = bundle.checker(&lean);
         let report_safe = checker.run_target(&req_safe).unwrap();
         assert_eq!(report_safe["replay"], Json::Bool(true));
         assert_eq!(report_safe["exactType"], Json::Bool(true));

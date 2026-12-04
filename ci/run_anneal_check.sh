@@ -927,6 +927,7 @@ case "$MODE" in
       --capture "$ANNEAL_CAPTURE" \
       --sysroot "$ANNEAL_SYSROOT" \
       --lean "$ANNEAL_LEAN" \
+      --prebuilt-dir "$ANNEAL_TEST_INSTALL_ROOT/share/anneal/prebuilt" \
       --artifacts-dir "$ZC_CANARY_OUT/zerocopy-evidence" \
       --jobs "$ANNEAL_TEST_JOBS"
 
@@ -1062,6 +1063,7 @@ PY
       --capture "$ANNEAL_CAPTURE" \
       --sysroot "$ANNEAL_SYSROOT" \
       --lean "$ANNEAL_LEAN" \
+      --prebuilt-dir "$ANNEAL_TEST_INSTALL_ROOT/share/anneal/prebuilt" \
       --artifacts-dir "$STARNIX_OUT/starnix-evidence"
 
     ZC_OUT="${SCRATCH_ROOT}/zerocopy-run"
@@ -1091,6 +1093,7 @@ PY
       --capture "$ANNEAL_CAPTURE" \
       --sysroot "$ANNEAL_SYSROOT" \
       --lean "$ANNEAL_LEAN" \
+      --prebuilt-dir "$ANNEAL_TEST_INSTALL_ROOT/share/anneal/prebuilt" \
       --artifacts-dir "$ZC_OUT/zerocopy-evidence" \
       --jobs "$ANNEAL_TEST_JOBS"
 
@@ -1162,6 +1165,7 @@ PY
       --capture "$ANNEAL_CAPTURE" \
       --sysroot "$ANNEAL_SYSROOT" \
       --lean "$ANNEAL_LEAN" \
+      --prebuilt-dir "$ANNEAL_TEST_INSTALL_ROOT/share/anneal/prebuilt" \
       --lower "$SPEC_TARGET/debug/anneal-spec-lower" \
       --artifacts-dir "$SPEC_OUT/evidence" \
       --jobs "$ANNEAL_TEST_JOBS"
