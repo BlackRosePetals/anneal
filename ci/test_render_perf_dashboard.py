@@ -168,12 +168,135 @@ class RenderPerfDashboardTests(unittest.TestCase):
         bundle = render_perf_dashboard.build_dashboard_bundle([])
         self.assertEqual(bundle["repo_url"], "https://github.com/google/anneal")
 
+    def test_legacy_repo_url_classifies_pre_split_commits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_root = Path(tmp) / "repo"
+            repo_root.mkdir()
+            git_env = {
+                "PATH": "/usr/local/bin:/usr/bin:/bin",
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+                "GIT_CONFIG_GLOBAL": "/dev/null",
+                "GIT_CONFIG_NOSYSTEM": "1",
+            }
+            subprocess.run(
+                ["git", "init", "-q"], cwd=repo_root, env=git_env, check=True
+            )
+            subprocess.run(
+                ["git", "commit", "-q", "--allow-empty", "-m", "post-split"],
+                cwd=repo_root,
+                env=git_env,
+                check=True,
+            )
+            head_sha = subprocess.check_output(
+                ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+                env=git_env,
+                text=True,
+            ).strip()
+            pre_split_rec = _record(1, 100)
+            pre_split_rec["commit"]["sha"] = "0" * 39 + "1"
+            pre_split_rec["commit"]["short_sha"] = pre_split_rec["commit"]["sha"][:12]
+            post_split_rec = _record(2, 110)
+            post_split_rec["commit"]["sha"] = head_sha
+            post_split_rec["commit"]["short_sha"] = head_sha[:12]
+
+            bundle = render_perf_dashboard.build_dashboard_bundle(
+                [pre_split_rec, post_split_rec],
+                repo_url="https://github.com/google/anneal",
+                legacy_repo_url="https://github.com/google/zerocopy",
+                repo_root=repo_root,
+            )
+            self.assertEqual(
+                bundle["commits"][0].get("repo_url"),
+                "https://github.com/google/zerocopy",
+            )
+            self.assertNotIn("repo_url", bundle["commits"][1])
+
+            # Explicit per-record `commit.repo_url` propagates through
+            # validation and takes precedence over `--legacy-repo-url` and
+            # top-level `repo_url` even when `--legacy-repo-url` and
+            # `--repo-root` are both supplied.
+            explicit_zc = _record(3, 120)
+            explicit_zc["commit"]["sha"] = head_sha
+            explicit_zc["commit"]["short_sha"] = head_sha[:12]
+            explicit_zc["commit"]["repo_url"] = "https://github.com/google/zerocopy"
+            perf_tracking.validate_record(explicit_zc)
+            explicit_an = _record(4, 125)
+            explicit_an["commit"]["sha"] = "0" * 39 + "2"
+            explicit_an["commit"]["short_sha"] = explicit_an["commit"]["sha"][:12]
+            explicit_an["commit"]["repo_url"] = "https://github.com/google/anneal"
+            perf_tracking.validate_record(explicit_an)
+            mixed_bundle = render_perf_dashboard.build_dashboard_bundle(
+                [explicit_zc, explicit_an, post_split_rec],
+                repo_url="https://github.com/google/anneal",
+                legacy_repo_url="https://github.com/google/zerocopy",
+                repo_root=repo_root,
+            )
+            self.assertEqual(
+                mixed_bundle["commits"][0].get("repo_url"),
+                "https://github.com/google/zerocopy",
+            )
+            self.assertEqual(
+                mixed_bundle["commits"][1].get("repo_url"),
+                "https://github.com/google/anneal",
+            )
+            self.assertNotIn("repo_url", mixed_bundle["commits"][2])
+
+            for bad_commit_url in (
+                "javascript:alert(1)",
+                "https://github.com/google/..\n",
+                "https://github.com/google/anneal\n",
+            ):
+                bad_commit_rec = _record(5, 130)
+                bad_commit_rec["commit"]["repo_url"] = bad_commit_url
+                with self.assertRaises(perf_tracking.ValidationError):
+                    perf_tracking.validate_record(bad_commit_rec)
+
+            # Reject shallow repository checkouts so missing older commits are
+            # never silently misclassified as legacy repo commits.
+            shallow_root = Path(tmp) / "shallow_repo"
+            subprocess.run(
+                [
+                    "git",
+                    "clone",
+                    "--quiet",
+                    "--depth=1",
+                    f"file://{repo_root}",
+                    str(shallow_root),
+                ],
+                check=True,
+                env=git_env,
+            )
+            with self.assertRaises(perf_tracking.ValidationError):
+                render_perf_dashboard.build_dashboard_bundle(
+                    [pre_split_rec, post_split_rec],
+                    repo_url="https://github.com/google/anneal",
+                    legacy_repo_url="https://github.com/google/zerocopy",
+                    repo_root=shallow_root,
+                )
+
+            with self.assertRaises(perf_tracking.ValidationError):
+                render_perf_dashboard.build_dashboard_bundle(
+                    [pre_split_rec],
+                    legacy_repo_url="https://github.com/google/zerocopy",
+                )
+            with self.assertRaises(perf_tracking.ValidationError):
+                render_perf_dashboard.build_dashboard_bundle(
+                    [pre_split_rec],
+                    legacy_repo_url="https://evil.example/google/zerocopy",
+                    repo_root=repo_root,
+                )
+
     def test_rejects_bad_repo_urls(self):
         for bad_url in (
             "javascript:alert(1)",
             "http://github.com/google/zerocopy",
             "https://evil.example/google/zerocopy",
             "https://github.com/google/zerocopy/blob/main",
+            "https://github.com/google/..\n",
+            "https://github.com/google/anneal\n",
             "https://github.com/google",
             "https://github.com/./zerocopy",
             "https://github.com/google/.",
