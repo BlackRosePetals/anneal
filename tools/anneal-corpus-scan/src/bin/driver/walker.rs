@@ -722,7 +722,7 @@ impl<'a, 'tcx> BodyWalker<'a, 'tcx> {
         let c = match op {
             mir::Operand::Copy(p) => return self.place(p, sp, Role::Read),
             mir::Operand::Move(p) => return self.place(p, sp, Role::Move),
-            mir::Operand::RuntimeChecks(_) => return self.blk("operand_runtime_checks"),
+            mir::Operand::RuntimeChecks(_) => return,
             mir::Operand::Constant(c) => c,
             #[allow(unreachable_patterns)]
             _ => return self.blk("operand_runtime_checks"),
@@ -956,7 +956,14 @@ impl<'a, 'tcx> BodyWalker<'a, 'tcx> {
                 self.place(&bx.0, sp, Role::Write);
                 self.rvalue(Some(&bx.0), &bx.1, sp);
             }
-            SK::StorageLive(_) | SK::StorageDead(_) | SK::Nop => {}
+            SK::StorageLive(_)
+            | SK::StorageDead(_)
+            | SK::Nop
+            | SK::FakeRead(_)
+            | SK::AscribeUserType(..)
+            | SK::Coverage(_)
+            | SK::ConstEvalCounter
+            | SK::BackwardIncompatibleDropHint { .. } => {}
             SK::PlaceMention(p) => {
                 if p.projection.is_empty() && !self.sized(self.body.local_decls[p.local].ty) {
                     self.blk(PLACE_B);
@@ -965,13 +972,6 @@ impl<'a, 'tcx> BodyWalker<'a, 'tcx> {
             }
             SK::SetDiscriminant { .. } => self.blk("stmt_set_discriminant"),
             SK::Intrinsic(_) => self.fail(UnsafeCls::RawPtrDeref, "stmt_intrinsic", sp),
-            SK::FakeRead(_)
-            | SK::AscribeUserType(..)
-            | SK::Coverage(_)
-            | SK::ConstEvalCounter
-            | SK::BackwardIncompatibleDropHint { .. } => {
-                self.blk("stmt_fake_read_ascribe_coverage_counter_drop_hint");
-            }
             #[allow(unreachable_patterns)]
             _ => self.blk("stmt_fake_read_ascribe_coverage_counter_drop_hint"),
         }
@@ -981,7 +981,11 @@ impl<'a, 'tcx> BodyWalker<'a, 'tcx> {
         use mir::TerminatorKind as TK;
         let sp = term.source_info.span;
         match &term.kind {
-            TK::Goto { .. } | TK::Return | TK::Unreachable => {}
+            TK::Goto { .. }
+            | TK::FalseEdge { .. }
+            | TK::FalseUnwind { .. }
+            | TK::Return
+            | TK::Unreachable => {}
             TK::SwitchInt { discr, .. } => self.operand(discr, sp),
             TK::Assert { cond, msg, unwind, .. } => {
                 use mir::{AssertKind as AK, BinOp as BO};
@@ -1021,7 +1025,7 @@ impl<'a, 'tcx> BodyWalker<'a, 'tcx> {
                     self.blk("term_drop_user_impl_manually_drop_async");
                 }
             }
-            TK::TailCall { .. } | TK::FalseEdge { .. } | TK::FalseUnwind { .. } => {
+            TK::TailCall { .. } => {
                 self.blk("term_tail_call_false_edge_false_unwind");
             }
             TK::UnwindResume | TK::UnwindTerminate(_) => self.blk("term_unwind_and_cleanup_blocks"),

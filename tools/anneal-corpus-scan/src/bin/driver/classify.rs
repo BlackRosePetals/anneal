@@ -163,8 +163,11 @@ fn check_single_use_raw_ptr<'tcx>(
                 S::Assign(_)
                 | S::StorageLive(_)
                 | S::StorageDead(_)
+                | S::FakeRead(_)
+                | S::AscribeUserType(..)
                 | S::Coverage(_)
                 | S::ConstEvalCounter
+                | S::BackwardIncompatibleDropHint { .. }
                 | S::Nop => {}
                 S::PlaceMention(p)
                     if p.local != lid
@@ -188,6 +191,8 @@ fn check_single_use_raw_ptr<'tcx>(
                     }
                     T::Drop { place, .. } => place.local != lid,
                     T::Goto { .. }
+                    | T::FalseEdge { .. }
+                    | T::FalseUnwind { .. }
                     | T::Return
                     | T::Unreachable
                     | T::UnwindResume
@@ -225,6 +230,8 @@ fn terminator_mentions_local(kind: &mir::TerminatorKind<'_>, lid: mir::Local) ->
     use mir::TerminatorKind as T;
     match kind {
         T::Goto { .. }
+        | T::FalseEdge { .. }
+        | T::FalseUnwind { .. }
         | T::Return
         | T::Unreachable
         | T::UnwindResume
