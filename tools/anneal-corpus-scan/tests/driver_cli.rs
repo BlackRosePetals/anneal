@@ -648,7 +648,8 @@ pub fn ok_place_mention(r: &u8) { let _ = *r; } pub fn bad_place_mention_slice(s
 pub fn helper() {} pub fn bad_fn_cast() -> *const () { helper as *const () }
 pub fn bad_unsize_wrap(w: &WrapUnsize<[u8; 2]>) -> &WrapUnsize<[u8]> { w } pub fn ok_enum_agg(b: bool) -> Tag { if b { Tag::A } else { Tag::B } }
 pub fn bad_clo_agg(x: u8) -> u8 { let _c = move || x; x }
-pub unsafe fn bad_ptr_read(p: *const u8) -> u8 { unsafe { core::ptr::read(p) } }
+pub unsafe fn ok_ptr_rw_copy_swap(s: *const u8, d: *mut u8, o: *mut u8) -> u8 { unsafe { let v = core::ptr::read(s); core::ptr::write(d, v); core::ptr::copy(s, d, 1); core::ptr::swap(d, o); v } }
+pub unsafe fn bad_ptr_read_volatile(p: *const u8) -> u8 { unsafe { core::ptr::read_volatile(p) } }
 pub unsafe fn bad_union_acc(u: &U) -> u8 { unsafe { u.a } } pub fn bad_static_const() -> &'static u8 { &ST }
 pub fn bad_indirect_ref() -> &'static [u16] { INDIR_SL } pub fn bad_tuple_const() -> &'static (u8, u8) { &(1u8, 2u8) }
 pub unsafe fn bad_asm() { unsafe { core::arch::asm!("") } } #[unsafe(naked)] pub unsafe extern "C" fn bad_naked() { core::arch::naked_asm!("ret") }
@@ -665,12 +666,21 @@ pub unsafe fn bad_asm() { unsafe { core::arch::asm!("") } } #[unsafe(naked)] pub
         "ok_tup_opt_u32_vec",
         "ok_enum_agg",
         "ok_place_mention",
+        "ok_ptr_rw_copy_swap",
     ]
     .into_iter()
     .for_each(ok);
     assert!(
-        !get("bad_ptr_read").transitive_admissible
-            && has(&get("bad_ptr_read").direct_blockers, "core_ptr_ops_unmodeled")
+        get("ok_ptr_rw_copy_swap")
+            .unsafe_ops
+            .iter()
+            .any(|o| o.construct_id == "term_call_core_scalar_cmp_mem_option"),
+        "{:?}",
+        get("ok_ptr_rw_copy_swap").unsafe_ops
+    );
+    assert!(
+        !get("bad_ptr_read_volatile").transitive_admissible
+            && has(&get("bad_ptr_read_volatile").direct_blockers, "core_ptr_ops_unmodeled")
     );
     let ops = &get("ok_ptr_ops").unsafe_ops;
     let exp = "ty_raw_ptr_single_level rvalue_raw_ptr_address_of_and_fake_meta cast_ptr_to_ptr cast_pointer_with_exposed_provenance";
@@ -898,7 +908,7 @@ fn call_gates_intra_core_alloc_panic_and_refused_targets() {
     let src = r#"
 use core::mem::{MaybeUninit, replace, size_of, transmute};
 use core::ops::{Range, RangeFrom};
-use core::ptr::{NonNull, null};
+use core::ptr::{NonNull, dangling, null, null_mut, slice_from_raw_parts, slice_from_raw_parts_mut};
 use core::slice::{from_raw_parts, from_raw_parts_mut};
 use core::sync::atomic::AtomicUsize;
 
@@ -938,6 +948,16 @@ pub fn ok_core_and_alloc(mut s: &[u8], o: Option<u8>, a: &mut u8, r1: &u8, r2: &
     z += v.len() + u + us + (d as usize) + (core::cmp::min(ov, 2) as usize); z
 }
 pub unsafe fn ok_ptr_add(p: *const u8) -> *const u8 { unsafe { p.add(1) } }
+pub unsafe fn ok_ptr_arith_checked(p: *const u32, q: *mut [u8], s: *const str) -> (*const u32, *mut [u8], *const str) {
+    unsafe { (p.offset(1).sub(1).byte_offset(4).byte_sub(4), q.byte_add(1), s.byte_offset(0)) }
+}
+pub fn ok_ptr_arith_wrapping(p: *const u32, q: *mut [u8], s: *const str) -> (*const u32, *mut [u8], *const str) {
+    (
+        p.wrapping_offset(1).wrapping_add(1).wrapping_sub(2).wrapping_byte_offset(4).wrapping_byte_sub(4),
+        q.wrapping_byte_add(1),
+        s.wrapping_byte_offset(0),
+    )
+}
 pub fn ok_panic_abort(x: u8) -> u8 { assert!(x != 0); x }
 pub unsafe fn bad_unsafe_call(p: *const u8) -> u8 { unsafe { helper_unsafe(p) } }
 pub fn bad_gen_call(x: u8) -> u8 { helper_gen(x) }
@@ -958,6 +978,13 @@ pub fn ok_size_of_val_refs(s: &str, sl: &[u8], pl: &[Pair], p: &Pair, b: &Box<u8
 }
 pub fn ok_ptr_cast(p_sl: *const [u8], p_mut: *mut u32) -> (*const u8, *mut u8) {
     (p_sl.cast::<u8>(), p_mut.cast::<u8>())
+}
+pub fn ok_ptr_null_and_slice_from_raw_parts(
+    p_c: *const u8,
+    p_m: *mut u32,
+    n: usize,
+) -> (*const u8, *mut u32, *const [u8], *mut [u32]) {
+    (null(), null_mut(), slice_from_raw_parts(p_c, n), slice_from_raw_parts_mut(p_m, n))
 }
 pub unsafe fn ok_zeroed_and_usize_unchecked_sub(a: usize, b: usize) -> (u32, Pair, usize) {
     let z0: u32 = unsafe { core::mem::zeroed() };
@@ -993,14 +1020,25 @@ pub unsafe fn bad_from_raw_mut(p: *mut u8) -> &'static mut [u8] { unsafe { from_
 pub fn bad_slice_as_ptr(s: &[u8]) -> *const u8 { s.as_ptr() } pub fn bad_slice_as_mut_ptr(s: &mut [u8]) -> *mut u8 { s.as_mut_ptr() }
 pub fn bad_slice_as_ptr_range(s: &[u8]) -> Range<*const u8> { s.as_ptr_range() } pub fn bad_nonnull_as_ptr(p: NonNull<u8>) -> *mut u8 { p.as_ptr() }
 pub fn bad_maybe_uninit_as_ptr(m: &MaybeUninit<u8>) -> *const u8 { m.as_ptr() } pub fn bad_vec_as_ptr(v: &Vec<u8>) -> *const u8 { v.as_ptr() }
-pub fn bad_ptr_null() -> *const u8 { null() } pub fn bad_atomic() -> AtomicUsize { AtomicUsize::new(0) }
+pub fn bad_ptr_dangling() -> *const u8 { dangling() } pub fn bad_atomic() -> AtomicUsize { AtomicUsize::new(0) }
 pub fn bad_atomic_as_ptr(a: &AtomicUsize) -> *mut usize { a.as_ptr() } pub fn bad_local_trait_gen<T: LocalTr>(x: &T) -> u8 { x.get() }
 pub fn bad_panic_fmt(x: u8) -> ! { panic!("x={x}") } pub fn bad_size_of_opt_ptr() -> usize { size_of::<Option<*const u8>>() }
 pub fn bad_size_of_range() -> usize { size_of::<Range<usize>>() } pub fn bad_non_triv_resize() -> usize { let mut v = Vec::new(); v.resize(1, NonTriv(0)); v.len() }
 pub fn ok_int_ord_cmp(a: &i16, b: &i16) -> core::cmp::Ordering { core::cmp::Ord::cmp(a, b) }
 pub fn ok_num_rotate(a: u8, b: i16, c: u128, d: usize, e: isize, s: u32) -> (u8, i16, u128, usize, isize) { (a.rotate_left(s), b.rotate_right(s), c.rotate_left(5), d.rotate_right(s), e.rotate_left(s)) }
 pub fn ok_num_sat_endian_bits(a: u16, b: i32, c: u128, d: isize) -> (u16, i32, u128, isize, u32) { (a.saturating_sub(1).swap_bytes().to_be(), i32::from_be(b.saturating_mul(-1).reverse_bits()), u128::from_le(c.to_le()), d.saturating_sub(1), c.count_zeros()) }
+pub fn ok_int_ord_min_max_clamp(a: i32, b: i32, lo: i32, hi: i32) -> (i32, i32, i32) {
+    (a.min(b), a.max(b), a.clamp(lo, hi))
+}
+pub fn ok_mem_swap_owned(x: &mut u32, y: &mut u32, v1: &mut Vec<u8>, v2: &mut Vec<u8>, b1: &mut Box<u8>, b2: &mut Box<u8>) {
+    core::mem::swap(x, y);
+    core::mem::swap(v1, v2);
+    core::mem::swap(b1, b2);
+}
 pub fn bad_char_ord_cmp(a: &char, b: &char) -> core::cmp::Ordering { core::cmp::Ord::cmp(a, b) }
+pub fn bad_char_ord_min(a: char, b: char) -> char { a.min(b) }
+pub fn bad_bool_ord_clamp(a: bool, lo: bool, hi: bool) -> bool { a.clamp(lo, hi) }
+pub fn bad_swap_ref(x: &mut &'static u8, y: &mut &'static u8) { core::mem::swap(x, y); }
 pub fn bad_empty_ne(a: Empty, b: Empty) -> bool { a != b } pub fn bad_empty_ref_eq(a: &Empty, b: &Empty) -> bool { a == b }
 pub fn bad_empty_ref_ne(a: &Empty, b: &Empty) -> bool { a != b } pub fn bad_empty_lt(a: Empty, b: Empty) -> bool { a < b }
 pub fn bad_empty_opt_is_none(o: &Option<Empty>) -> bool { o.is_none() }
@@ -1011,7 +1049,7 @@ pub fn bad_replace_uninhabited_enum(a: &mut Option<OnlyEmpty>, b: Option<OnlyEmp
     let x = Ctx::new("calls");
     let rep = x.lib(src, &["-Cpanic=abort"]);
     let get = |n: &str| rep.functions.iter().find(|f| f.def_path.ends_with(n)).unwrap();
-    for n in "ok_intra_and_trait ok_partial_ord_and_ref_eq ok_replace_owned ok_core_and_alloc ok_ptr_add ok_panic_abort ok_lt_late_call ok_unwrap_and_get_idx ok_box_non_triv_clone ok_rec_manual_partial_eq_ne ok_rec_ref_partial_eq_ne ok_be_ne_bytes_and_str_as_bytes ok_size_of_val_refs ok_ptr_cast ok_zeroed_and_usize_unchecked_sub ok_usize_unchecked_sub_only ok_zeroed_only ok_int_ord_cmp ok_num_rotate ok_num_sat_endian_bits ok_unreachable_unchecked".split_whitespace() {
+    for n in "ok_intra_and_trait ok_partial_ord_and_ref_eq ok_replace_owned ok_core_and_alloc ok_ptr_add ok_ptr_arith_checked ok_ptr_arith_wrapping ok_panic_abort ok_lt_late_call ok_unwrap_and_get_idx ok_box_non_triv_clone ok_rec_manual_partial_eq_ne ok_rec_ref_partial_eq_ne ok_be_ne_bytes_and_str_as_bytes ok_size_of_val_refs ok_ptr_cast ok_ptr_null_and_slice_from_raw_parts ok_zeroed_and_usize_unchecked_sub ok_usize_unchecked_sub_only ok_zeroed_only ok_int_ord_cmp ok_num_rotate ok_num_sat_endian_bits ok_int_ord_min_max_clamp ok_mem_swap_owned ok_unreachable_unchecked".split_whitespace() {
         assert!(get(n).direct_blockers.is_empty(), "{n}: {:?}", get(n).direct_blockers);
     }
     let derived_ord = rep
@@ -1074,10 +1112,13 @@ pub fn bad_replace_uninhabited_enum(a: &mut Option<OnlyEmpty>, b: Option<OnlyEmp
         uop("ok_core_and_alloc", "term_call_core_slice_ops")
             && uop_modeled("ok_core_and_alloc", "term_call_core_scalar_cmp_mem_option")
             && uop_modeled("ok_ptr_add", "term_call_core_scalar_cmp_mem_option")
+            && uop_modeled("ok_ptr_arith_checked", "term_call_core_scalar_cmp_mem_option")
             && uop_modeled("ok_usize_unchecked_sub_only", "term_call_core_scalar_cmp_mem_option")
             && uop_modeled("ok_zeroed_only", "term_call_core_scalar_cmp_mem_option")
             && get("ok_size_of_val_refs").unsafe_ops.is_empty()
             && get("ok_ptr_cast").unsafe_ops.is_empty()
+            && get("ok_ptr_null_and_slice_from_raw_parts").unsafe_ops.is_empty()
+            && get("ok_ptr_arith_wrapping").unsafe_ops.is_empty()
     );
     assert!(uop("ok_unreachable_unchecked", "term_goto_return_unreachable"));
     let (sb, eb) = ("core_slice_as_ptr_from_raw_parts", "term_call_external_crate");
@@ -1091,9 +1132,12 @@ pub fn bad_replace_uninhabited_enum(a: &mut Option<OnlyEmpty>, b: Option<OnlyEmp
         ("term_call_diverging_other_unsupported", "bad_ext_div bad_panic_fmt"),
         ("cast_transmute_and_box_as_raw_ptr", "bad_transmute"),
         (sb, "bad_from_raw bad_from_raw_mut bad_slice_as_ptr bad_slice_as_mut_ptr"),
-        ("core_ptr_ops_unmodeled", "bad_ptr_null bad_nonnull_as_ptr bad_ptr_cast_str"),
+        ("core_ptr_ops_unmodeled", "bad_ptr_dangling bad_nonnull_as_ptr bad_ptr_cast_str"),
         ("std_atomics_and_threads", "bad_atomic bad_atomic_as_ptr"),
-        (eb, "bad_size_of_opt_ptr bad_size_of_range bad_non_triv_resize bad_char_ord_cmp"),
+        (
+            eb,
+            "bad_size_of_opt_ptr bad_size_of_range bad_non_triv_resize bad_char_ord_cmp bad_char_ord_min bad_bool_ord_clamp bad_swap_ref",
+        ),
         (
             eb,
             "bad_zeroed_vec bad_zeroed_opt_box bad_zeroed_tuple bad_size_of_val_range bad_size_of_val_ptr",

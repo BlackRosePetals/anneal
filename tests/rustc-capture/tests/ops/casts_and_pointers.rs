@@ -419,9 +419,9 @@ fn profile_v2_refuses_unsupported_pointer_casts_and_unsized_types() {
         ),
         ("str-slice", "pub fn selected(s: &str) -> usize { s.len() }\n"),
         (
-            "signed-ptr-offset",
-            "pub unsafe fn selected(p: *const u8, off: isize) -> *const u8 {\n\
-                 unsafe { p.offset(off) }\n\
+            "ptr-offset-from",
+            "pub unsafe fn selected(p: *const u8, q: *const u8) -> isize {\n\
+                 unsafe { p.offset_from(q) }\n\
              }\n",
         ),
         ("nested-ref", "pub fn selected<'a>(r: &'a &'a u8) -> u8 { **r }\n"),
@@ -1314,6 +1314,221 @@ fn refuses_nested_and_unmodeled_non_null() {
         let fail = status(&bad_out);
         assert_eq!(fail["status"], "unsupported", "{name}: {fail}");
         assert!(fail.to_string().contains(needle), "{name}: expected {needle:?} in {fail}");
+        bad.assert_no_capture_artifacts();
+    }
+}
+
+/// Profile v2 captures `core::ptr::{null, null_mut}` as `CoreCallOp.ptrNull`
+/// and `core::ptr::{slice_from_raw_parts, slice_from_raw_parts_mut}` as
+/// `CoreCallOp.ptrSliceFromRawParts`.
+#[test]
+fn profile_v2_captures_ptr_null_and_slice_from_raw_parts() {
+    let src = br#"
+#[repr(C)]
+pub struct Pair {
+    pub a: u32,
+    pub b: u32,
+}
+
+pub fn make_null_const() -> *const u32 {
+    core::ptr::null()
+}
+
+pub fn make_null_mut() -> *mut u8 {
+    core::ptr::null_mut()
+}
+
+pub fn make_null_zst() -> *const () {
+    core::ptr::null()
+}
+
+pub fn make_null_struct() -> *mut Pair {
+    core::ptr::null_mut()
+}
+
+pub fn make_slice_const(data: *const u32, len: usize) -> *const [u32] {
+    core::ptr::slice_from_raw_parts(data, len)
+}
+
+pub fn make_slice_mut(data: *mut u8, len: usize) -> *mut [u8] {
+    core::ptr::slice_from_raw_parts_mut(data, len)
+}
+"#;
+    let cap = Capture::new(src);
+    let out = cap
+        .command()
+        .args([
+            "--panic=abort",
+            "--select=make_null_const",
+            "--select=make_null_mut",
+            "--select=make_null_zst",
+            "--select=make_null_struct",
+            "--select=make_slice_const",
+            "--select=make_slice_mut",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "capture failed:\n{}\n{}", stdout(&out), stderr(&out));
+    let manifest = cap.manifest();
+    assert_eq!(manifest["program"]["mir_profile_version"], 2, "{manifest}");
+    let body_ops: Vec<String> = manifest["program"]["bodies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|b| b["blocks"].as_array().unwrap().iter())
+        .filter_map(|bb| bb["terminator"]["op"]["kind"].as_str().map(str::to_owned))
+        .collect();
+    for expected in ["ptr_null", "ptr_slice_from_raw_parts"] {
+        assert!(body_ops.iter().any(|k| k == expected), "missing {expected} in {body_ops:?}");
+    }
+    let lean_path = cap.output.join("Captured.lean");
+    let lean = std::fs::read_to_string(&lean_path).unwrap();
+    for needle in [
+        "(Trusted.MirAst.CoreCallOp.ptrNull Trusted.MirAst.Mutability.shared ",
+        "(Trusted.MirAst.CoreCallOp.ptrNull Trusted.MirAst.Mutability.mut ",
+        "(Trusted.MirAst.CoreCallOp.ptrSliceFromRawParts Trusted.MirAst.Mutability.shared ",
+        "(Trusted.MirAst.CoreCallOp.ptrSliceFromRawParts Trusted.MirAst.Mutability.mut ",
+    ] {
+        assert!(lean.contains(needle), "missing {needle} in:\n{lean}");
+    }
+    compile_captured_lean_if_trusted_sources_present(&lean_path);
+}
+
+/// `core::ptr::{null, null_mut, slice_from_raw_parts, slice_from_raw_parts_mut}`
+/// fail closed on unsupported pointee/element types (nested `NonNull`,
+/// references, atomics, and non-`is_sized_no_ref` slice elements).
+#[test]
+fn refuses_unsupported_ptr_null_and_slice_from_raw_parts() {
+    for (name, src, needle) in [
+        (
+            "null-non-null",
+            "pub fn selected() -> *const core::ptr::NonNull<u8> { core::ptr::null() }\n",
+            "NonNull",
+        ),
+        (
+            "null-ref-pointee",
+            "pub fn selected() -> *const &'static u8 { core::ptr::null() }\n",
+            "unsupported",
+        ),
+        (
+            "null-atomic-pointee",
+            "pub fn selected() -> *mut core::sync::atomic::AtomicUsize { core::ptr::null_mut() }\n",
+            "atomic",
+        ),
+        (
+            "slice-from-raw-parts-struct-elem",
+            "#[repr(C)] pub struct Pair { pub a: u8, pub b: u8 }\n\
+             pub fn selected(p: *const Pair, n: usize) -> *const [Pair] {\n\
+                 core::ptr::slice_from_raw_parts(p, n)\n\
+             }\n",
+            "unsupported",
+        ),
+        (
+            "slice-from-raw-parts-array-elem",
+            "pub fn selected(p: *mut [u8; 2], n: usize) -> *mut [[u8; 2]] {\n\
+                 core::ptr::slice_from_raw_parts_mut(p, n)\n\
+             }\n",
+            "unsupported",
+        ),
+    ] {
+        let bad = Capture::new(src.as_bytes());
+        let bad_out = bad.selected_command().arg("--panic=abort").output().unwrap();
+        assert_eq!(bad_out.status.code(), Some(1), "{name}: {bad_out:?}");
+        let fail = status(&bad_out);
+        assert_eq!(fail["status"], "unsupported", "{name}: {fail}");
+        assert!(fail.to_string().contains(needle), "{name}: expected {needle:?} in {fail}");
+        bad.assert_no_capture_artifacts();
+    }
+}
+
+#[test]
+fn profile_v2_captures_ptr_read_write_copy_swap_and_refuses_unsupported_pointees() {
+    let ok_src = br#"#![no_std]
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct Pair {
+    pub a: u32,
+    pub b: u32,
+}
+
+pub unsafe fn ptr_read_write_free(src: *const Pair, dst: *mut Pair) -> Pair {
+    let v = unsafe { core::ptr::read(src) };
+    unsafe { core::ptr::write(dst, v) };
+    v
+}
+
+pub unsafe fn ptr_read_write_methods(src: *const u32, msrc: *mut u32, dst: *mut u32) -> u32 {
+    let a = unsafe { src.read() };
+    let b = unsafe { msrc.read() };
+    unsafe { dst.write(a.wrapping_add(b)) };
+    a
+}
+
+pub unsafe fn ptr_copy_and_swap_all(
+    src_ro: *const u32,
+    src_rw: *mut u32,
+    dst: *mut u32,
+    count: usize,
+) {
+    unsafe { core::ptr::copy(src_ro, dst, count) };
+    unsafe { src_ro.copy_to(dst, count) };
+    unsafe { src_rw.copy_to(dst, count) };
+    unsafe { dst.copy_from(src_ro, count) };
+    unsafe { core::ptr::swap(src_rw, dst) };
+    unsafe { src_rw.swap(dst) };
+}
+"#;
+    let fixture = Capture::new(ok_src);
+    let out = fixture.command().arg("--scope=crate").output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    let json = fixture.manifest();
+    assert_eq!(json["program"]["mir_profile_version"], 2);
+    let body_ops: Vec<String> = json["program"]["bodies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|b| b["blocks"].as_array().unwrap().iter())
+        .filter_map(|bb| bb["terminator"]["op"]["kind"].as_str().map(str::to_owned))
+        .collect();
+    for expected in ["ptr_read", "ptr_write", "ptr_copy", "ptr_copy_from", "ptr_swap"] {
+        assert!(body_ops.iter().any(|k| k == expected), "missing {expected} in {body_ops:?}");
+    }
+    let lean_src = fixture.lean_source();
+    for needle in [
+        "CoreCallOp.ptrRead",
+        "CoreCallOp.ptrWrite",
+        "CoreCallOp.ptrCopy",
+        "CoreCallOp.ptrCopyFrom",
+        "CoreCallOp.ptrSwap",
+    ] {
+        assert!(lean_src.contains(needle), "missing {needle} in Captured.lean");
+    }
+    compile_captured_lean_if_trusted_sources_present(&fixture.output.join("Captured.lean"));
+
+    // Unsupported pointees (e.g., references and `Box`) fail closed cleanly.
+    for (name, bad_src) in [
+        (
+            "read-ref-pointee",
+            "pub unsafe fn selected<'a>(p: *const &'a u8) -> &'a u8 { unsafe { core::ptr::read(p) } }\n",
+        ),
+        (
+            "write-ref-pointee",
+            "pub unsafe fn selected<'a>(p: *mut &'a u8, v: &'a u8) { unsafe { core::ptr::write(p, v) } }\n",
+        ),
+        (
+            "copy-ref-pointee",
+            "pub unsafe fn selected<'a>(s: *const &'a u8, d: *mut &'a u8, n: usize) { unsafe { core::ptr::copy(s, d, n) } }\n",
+        ),
+        (
+            "swap-ref-pointee",
+            "pub unsafe fn selected<'a>(x: *mut &'a u8, y: *mut &'a u8) { unsafe { core::ptr::swap(x, y) } }\n",
+        ),
+    ] {
+        let bad = Capture::new(bad_src.as_bytes());
+        let bad_out = bad.selected_command().output().unwrap();
+        assert_eq!(bad_out.status.code(), Some(1), "{name}: {bad_out:?}");
+        let fail = status(&bad_out);
+        assert_eq!(fail["status"], "unsupported", "{name}: {fail}");
         bad.assert_no_capture_artifacts();
     }
 }

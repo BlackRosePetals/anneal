@@ -92,7 +92,9 @@ open Anneal.LoopInvV2 Anneal.SccSharding
   | .nonZeroNewUnchecked _ _ => false
   | .cmpMin _ _ => false
   | .cmpMax _ _ => false
+  | .cmpClamp _ _ => false
   | .memReplace _ => false
+  | .memSwap _ => false
   | .memSizeOf _ => true
   | .memZeroed _ => false
   | .memSizeOfVal _ => false
@@ -113,12 +115,30 @@ open Anneal.LoopInvV2 Anneal.SccSharding
   | .unitPartialEq _ => false
   | .scalarClone _ => false
   | .ptrAdd _ _ => true
+  | .ptrOffset _ _ => false
+  | .ptrSub _ _ => false
+  | .ptrWrappingOffset _ _ => false
+  | .ptrWrappingAdd _ _ => false
+  | .ptrWrappingSub _ _ => false
+  | .ptrByteOffset _ _ => false
+  | .ptrByteAdd _ _ => false
+  | .ptrByteSub _ _ => false
+  | .ptrWrappingByteOffset _ _ => false
+  | .ptrWrappingByteAdd _ _ => false
+  | .ptrWrappingByteSub _ _ => false
   | .ptrIsNull _ _ => false
+  | .ptrNull _ _ => false
+  | .ptrSliceFromRawParts _ _ => false
   | .ptrIsAligned _ _ => false
   | .ptrReadUnaligned _ _ => false
   | .ptrWriteUnaligned _ => false
   | .ptrCopyNonoverlapping _ _ => false
   | .ptrCopyFromNonoverlapping _ => false
+  | .ptrRead _ _ => false
+  | .ptrWrite _ => false
+  | .ptrCopy _ _ => false
+  | .ptrCopyFrom _ => false
+  | .ptrSwap _ => false
   | .nonNullNewUnchecked _ => false
   | .usizeUncheckedSub => false
   | .intToLeBytes _ _ => true
@@ -606,16 +626,23 @@ theorem symEvalCoreCallV2_sound {args : List Val} {base : MemoryState}
   | numReverseBits _ _ | numToLe _ _ | numFromLe _ _ | numToBe _ _
   | numFromBe _ _ | numNextPowerOfTwo _ _ | numOverflowingAdd _ _
   | numOverflowingSub _ _ | numOverflowingMul _ _ | cmpMin _ _ | cmpMax _ _
-  | memReplace _ | memZeroed _ | memSizeOfVal _ | memAlignOfVal _
+  | cmpClamp _ _ | memReplace _ | memSwap _ | memZeroed _ | memSizeOfVal _
+  | memAlignOfVal _
   | strAsBytes | ptrCast _
   | optionIsSome _ | optionIsNone _
   | optionTake _ | optionUnwrap _ | tryBranchResult _ _
   | tryBranchOption _ | fromResidualResult _ _ | fromResidualOption _
   | defaultVal _ | refIntPartialEq _ _ _ | refIntOrdCmp _ _
   | unitPartialEq _ | scalarClone _
-  | ptrIsNull _ _ | ptrIsAligned _ _ | ptrReadUnaligned _ _
+  | ptrOffset _ _ | ptrSub _ _ | ptrWrappingOffset _ _ | ptrWrappingAdd _ _
+  | ptrWrappingSub _ _ | ptrByteOffset _ _ | ptrByteAdd _ _ | ptrByteSub _ _
+  | ptrWrappingByteOffset _ _ | ptrWrappingByteAdd _ _
+  | ptrWrappingByteSub _ _
+  | ptrIsNull _ _ | ptrNull _ _ | ptrSliceFromRawParts _ _
+  | ptrIsAligned _ _ | ptrReadUnaligned _ _
   | ptrWriteUnaligned _ | ptrCopyNonoverlapping _ _
-  | ptrCopyFromNonoverlapping _ | nonNullNewUnchecked _
+  | ptrCopyFromNonoverlapping _ | ptrRead _ _ | ptrWrite _
+  | ptrCopy _ _ | ptrCopyFrom _ | ptrSwap _ | nonNullNewUnchecked _
   | usizeUncheckedSub | arrayEq _ _
   | panicAbort | vecNew _ | vecWithCapacity _ | vecLen | vecPush
   | vecResize | vecExtendFromSlice | vecIndex | vecIndexMut | vecDeref

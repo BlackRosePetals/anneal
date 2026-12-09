@@ -269,9 +269,25 @@ fn core_call_supported<'tcx>(
             };
             (self_ok && is_range_usize(tcx, ta(1)?, false)).then_some((SL, false))
         }
-        "core::cmp::min" | "core::cmp::max" => {
+        "core::cmp::min"
+        | "core::cmp::max"
+        | "core::cmp::Ord::min"
+        | "core::cmp::Ord::max"
+        | "core::cmp::Ord::clamp" => {
             matches!(ta(0)?.kind(), ty::Int(_) | ty::Uint(_)).then_some((SC, false))
         }
+        "core::cmp::impls::<impl core::cmp::Ord for i8>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for i16>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for i32>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for i64>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for i128>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for isize>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for u8>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for u16>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for u32>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for u64>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for u128>::clamp"
+        | "core::cmp::impls::<impl core::cmp::Ord for usize>::clamp" => Some((SC, false)),
         "core::mem::size_of" => size_of_arg_ok(tcx, tenv, ta(0)?).then_some((SC, false)),
         "core::mem::zeroed" => {
             let t = ta(0)?;
@@ -280,7 +296,7 @@ fn core_call_supported<'tcx>(
         }
         "core::mem::size_of_val" => size_of_val_arg_ok(tcx, tenv, ta(0)?).then_some((SC, false)),
         "core::str::<impl str>::as_bytes" => gargs.is_empty().then_some((SC, false)),
-        "core::mem::replace" => {
+        "core::mem::replace" | "core::mem::swap" => {
             let ty = ta(0)?;
             (is_sized_no_ref(tcx, ty, 0)
                 || walker::owned_data_info(tcx, tenv, ty, &mut Vec::new(), 0).0)
@@ -305,11 +321,76 @@ fn core_call_supported<'tcx>(
             let _ = ta(0)?;
             Some((SC, false))
         }
-        "core::ptr::const_ptr::<impl *const T>::add" | "core::ptr::mut_ptr::<impl *mut T>::add" => {
+        "core::ptr::const_ptr::<impl *const T>::add"
+        | "core::ptr::mut_ptr::<impl *mut T>::add"
+        | "core::ptr::const_ptr::<impl *const T>::offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::offset"
+        | "core::ptr::const_ptr::<impl *const T>::sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::sub" => {
+            let mutab = if path.contains("mut_ptr") { Mutability::Mut } else { Mutability::Not };
             let pt = ta(0)?;
             let sized = tcx.layout_of(tenv.as_query_input(pt)).is_ok_and(|l| !l.is_unsized());
-            (sized && !classify::has_ty_blockers(tcx, Ty::new_imm_ptr(tcx, pt)))
+            (sized && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, pt, mutab)))
                 .then_some((SC, true))
+        }
+        "core::ptr::const_ptr::<impl *const T>::wrapping_offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_offset"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_add"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_add"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_sub" => {
+            let mutab = if path.contains("mut_ptr") { Mutability::Mut } else { Mutability::Not };
+            let pt = ta(0)?;
+            let sized = tcx.layout_of(tenv.as_query_input(pt)).is_ok_and(|l| !l.is_unsized());
+            (sized && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, pt, mutab)))
+                .then_some((SC, false))
+        }
+        "core::ptr::const_ptr::<impl *const T>::byte_offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::byte_offset"
+        | "core::ptr::const_ptr::<impl *const T>::byte_add"
+        | "core::ptr::mut_ptr::<impl *mut T>::byte_add"
+        | "core::ptr::const_ptr::<impl *const T>::byte_sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::byte_sub" => {
+            let mutab = if path.contains("mut_ptr") { Mutability::Mut } else { Mutability::Not };
+            let pt = ta(0)?;
+            let pt_ok = matches!(*pt.kind(), ty::Slice(_) | ty::Str)
+                || tcx.layout_of(tenv.as_query_input(pt)).is_ok_and(|l| !l.is_unsized());
+            (pt_ok && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, pt, mutab)))
+                .then_some((SC, true))
+        }
+        "core::ptr::const_ptr::<impl *const T>::wrapping_byte_offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_byte_offset"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_byte_add"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_byte_add"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_byte_sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_byte_sub" => {
+            let mutab = if path.contains("mut_ptr") { Mutability::Mut } else { Mutability::Not };
+            let pt = ta(0)?;
+            let pt_ok = matches!(*pt.kind(), ty::Slice(_) | ty::Str)
+                || tcx.layout_of(tenv.as_query_input(pt)).is_ok_and(|l| !l.is_unsized());
+            (pt_ok && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, pt, mutab)))
+                .then_some((SC, false))
+        }
+        "core::ptr::read"
+        | "core::ptr::const_ptr::<impl *const T>::read"
+        | "core::ptr::mut_ptr::<impl *mut T>::read"
+        | "core::ptr::write"
+        | "core::ptr::mut_ptr::<impl *mut T>::write"
+        | "core::ptr::copy"
+        | "core::ptr::const_ptr::<impl *const T>::copy_to"
+        | "core::ptr::mut_ptr::<impl *mut T>::copy_to"
+        | "core::ptr::mut_ptr::<impl *mut T>::copy_from"
+        | "core::ptr::swap"
+        | "core::ptr::mut_ptr::<impl *mut T>::swap" => {
+            let pt = ta(0)?;
+            let sized = tcx
+                .layout_of(tenv.as_query_input(pt))
+                .is_ok_and(|l| !l.is_unsized() && usize::try_from(l.size.bytes()).is_ok());
+            (sized
+                && !classify::has_ty_blockers(tcx, Ty::new_imm_ptr(tcx, pt))
+                && (is_sized_no_ref(tcx, pt, 0)
+                    || walker::is_const_plain_data(tcx, pt, &mut Vec::new(), 0)))
+            .then_some((SC, true))
         }
         "core::ptr::const_ptr::<impl *const T>::cast"
         | "core::ptr::mut_ptr::<impl *mut T>::cast" => {
@@ -322,6 +403,25 @@ fn core_call_supported<'tcx>(
                 && dst_ok
                 && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, src, mutab))
                 && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, dst, mutab)))
+            .then_some((SC, false))
+        }
+        "core::ptr::null" | "core::ptr::null_mut" => {
+            let mutab = if path.ends_with("_mut") { Mutability::Mut } else { Mutability::Not };
+            let pt = ta(0)?;
+            let sized = tcx.layout_of(tenv.as_query_input(pt)).is_ok_and(|l| !l.is_unsized());
+            (sized && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, pt, mutab)))
+                .then_some((SC, false))
+        }
+        "core::ptr::slice_from_raw_parts" | "core::ptr::slice_from_raw_parts_mut" => {
+            let mutab = if path.ends_with("_mut") { Mutability::Mut } else { Mutability::Not };
+            let elem = ta(0)?;
+            let sized = tcx.layout_of(tenv.as_query_input(elem)).is_ok_and(|l| !l.is_unsized());
+            (sized
+                && !classify::has_ty_blockers(tcx, Ty::new_ptr(tcx, elem, mutab))
+                && !classify::has_ty_blockers(
+                    tcx,
+                    Ty::new_ptr(tcx, Ty::new_slice(tcx, elem), mutab),
+                ))
             .then_some((SC, false))
         }
         "core::cmp::PartialEq::eq" => match (ta(0)?.kind(), ta(1)?.kind()) {

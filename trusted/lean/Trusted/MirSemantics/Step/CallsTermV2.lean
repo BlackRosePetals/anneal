@@ -63,8 +63,8 @@ noncomputable def callInPlaceArgsV2 (locals : List LocalSlot)
 
 /-- Operand admission for a `.coreCall`, checked by `evalTerminatorV2` before
 the operands are evaluated:
-- For operations that overwrite `*dest` and return the old value
-  (`.memReplace`, `.optionTake`, `execMemReplace`):
+- For operations that overwrite `*dest` in memory
+  (`.memReplace`, `.memSwap`, `.optionTake`, `execMemReplace`, `execMemSwap`):
   - The moved operands and the destination must be pairwise distinct
     unprojected locals (`moveDefinitelyDisjoint`), as for `evalCallV2`.
   - The destination local must not live in memory (`localIsIndirectV2`). Only
@@ -74,10 +74,12 @@ the operands are evaluated:
     move its source (`Operand.move`) or pass a constant (`Operand.constant`,
     whose active variant is already restricted to heap-free owned data). A copy
     would give each buffer two owners.
-- For raw-pointer core calls (`.ptrIsNull`, `.ptrIsAligned`,
-  `.ptrReadUnaligned`, `.ptrWriteUnaligned`, `.ptrCopyNonoverlapping`,
-  `.ptrCopyFromNonoverlapping`, `.nonNullNewUnchecked`), which are regular
-  Rust functions
+- For raw-pointer core calls (`.ptrIsNull`, `.ptrNull`,
+  `.ptrSliceFromRawParts`, `.ptrIsAligned`, `.ptrReadUnaligned`,
+  `.ptrWriteUnaligned`, `.ptrCopyNonoverlapping`,
+  `.ptrCopyFromNonoverlapping`, `.ptrRead`, `.ptrWrite`, `.ptrCopy`,
+  `.ptrCopyFrom`, `.ptrSwap`, `.nonNullNewUnchecked`, `.ptrCast`), which are
+  regular Rust functions
   (`InstanceKind::Item`) where upstream Miri unconditionally writes uninit
   and installs a `Mutable` protector on an `.indirect` destination in
   `init_stack_frame` and passes moved `.indirect` arguments in place
@@ -96,11 +98,20 @@ noncomputable def coreCallOperandsAdmittedV2 (locals : List LocalSlot)
       (match args with
        | [_, .move _] | [_, .constant _] => true
        | _ => !tyHasHeapHandleV2 ty)
-  | .optionTake _ =>
+  | .memSwap _ | .optionTake _ =>
     moveDefinitelyDisjoint args dst && !localIsIndirectV2 locals dst.localId
-  | .ptrIsNull _ _ | .ptrIsAligned _ _ | .ptrReadUnaligned _ _
+  | .ptrIsNull _ _ | .ptrNull _ _ | .ptrSliceFromRawParts _ _
+  | .ptrIsAligned _ _ | .ptrReadUnaligned _ _
   | .ptrWriteUnaligned _ | .ptrCopyNonoverlapping _ _
   | .ptrCopyFromNonoverlapping _ | .nonNullNewUnchecked _ | .ptrCast _ =>
+    moveDefinitelyDisjoint args dst &&
+      !callInPlaceArgsV2 locals args &&
+      !localIsIndirectV2 locals dst.localId
+  | .ptrRead _ _ | .ptrWrite _ | .ptrCopy _ _ | .ptrCopyFrom _ | .ptrSwap _
+  | .ptrOffset _ _ | .ptrSub _ _ | .ptrWrappingOffset _ _ | .ptrWrappingAdd _ _
+  | .ptrWrappingSub _ _ | .ptrByteOffset _ _ | .ptrByteAdd _ _
+  | .ptrByteSub _ _ | .ptrWrappingByteOffset _ _ | .ptrWrappingByteAdd _ _
+  | .ptrWrappingByteSub _ _ =>
     moveDefinitelyDisjoint args dst &&
       !callInPlaceArgsV2 locals args &&
       !localIsIndirectV2 locals dst.localId

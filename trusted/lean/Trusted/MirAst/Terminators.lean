@@ -141,6 +141,20 @@ Every other external `Call` remains `.unsupported`.
 - `.ptrAdd mutability pointee` is `core::ptr::const_ptr::<impl *const T>::add`
   (`.shared`) or `core::ptr::mut_ptr::<impl *mut T>::add` (`.mut`) with
   `T = pointee` (`ptrAddInMem`).
+- `.ptrOffset mutability pointee` and `.ptrSub mutability pointee` are
+  `<*const T>::{offset,sub}` (`.shared`) and `<*mut T>::{offset,sub}` (`.mut`)
+  with sized `T = pointee` (`ptrOffsetInMem`, `ptrSubInMem`).
+- `.ptrWrappingOffset`, `.ptrWrappingAdd`, and `.ptrWrappingSub` are
+  `<*const T>::wrapping_{offset,add,sub}` (`.shared`) and
+  `<*mut T>::wrapping_{offset,add,sub}` (`.mut`) with sized `T = pointee`
+  (`ptrWrappingAdd`, `ptrWrappingSub`), performing modular 64-bit arithmetic
+  that preserves provenance and never triggers UB.
+- `.ptrByteOffset`, `.ptrByteAdd`, `.ptrByteSub`, `.ptrWrappingByteOffset`,
+  `.ptrWrappingByteAdd`, and `.ptrWrappingByteSub` are the byte-stride
+  `<*const T>::{byte_*,wrapping_byte_*}` (`.shared`) and
+  `<*mut T>::{byte_*,wrapping_byte_*}` (`.mut`) methods (`elemSize = 1`),
+  admitting both sized pointees and unsized `[T]` / `str` wide pointers while
+  preserving metadata.
 - `.usizeUncheckedSub` is `core::num::<impl usize>::unchecked_sub`.
 - `.intToLeBytes width signed`, `.intFromLeBytes width signed`,
   `.intToBeBytes width signed`, `.intFromBeBytes width signed`,
@@ -197,9 +211,9 @@ Every other external `Call` remains `.unsupported`.
   `.numNextPowerOfTwo`, `.numIsPowerOfTwo`,
   `.numOverflowingAdd`, `.numOverflowingSub`, `.numOverflowingMul`,
   `.nonZeroGet`, `.nonZeroNew`, `.nonZeroNewUnchecked`, `.cmpMin`, `.cmpMax`,
-  `.memReplace`, `.optionIsSome`, `.optionIsNone`, `.optionTake`,
-  `.optionUnwrap`, `.defaultVal`, `.refIntPartialEq`, `.refIntOrdCmp`, and
-  `.unitPartialEq`
+  `.cmpClamp`, `.memReplace`, `.memSwap`, `.optionIsSome`, `.optionIsNone`,
+  `.optionTake`, `.optionUnwrap`, `.defaultVal`, `.refIntPartialEq`,
+  `.refIntOrdCmp`, and `.unitPartialEq`
   model the corresponding `core` slice, scalar, `NonZero`, `cmp`, `default`,
   `mem`, and `Option` operations (`Trusted.MirSemantics.CoreContracts`).
 - `.tryBranchResult ok err` and `.tryBranchOption inner` are
@@ -221,6 +235,18 @@ Every other external `Call` remains `.unsupported`.
 - `.ptrIsNull mutability pointee` models `<*const T>::is_null` and
   `<*mut T>::is_null` (`library/core/src/ptr/{const_ptr,mut_ptr}.rs:22`,
   `library/core/src/ptr/docs/is_null.md`; see `execCoreCallOp`).
+- `.ptrNull mutability pointee` models `core::ptr::null::<T>` (`.shared`) and
+  `core::ptr::null_mut::<T>` (`.mut`) (`library/core/src/ptr/mod.rs:1488-1519`,
+  same pin; see `execCoreCallOp`), constructing a provenance-free zero-address
+  thin raw pointer for any sized admitted pointee `T` without memory access or
+  UB.
+- `.ptrSliceFromRawParts mutability elem` models
+  `core::ptr::slice_from_raw_parts::<T>` (`.shared`) and
+  `core::ptr::slice_from_raw_parts_mut::<T>` (`.mut`)
+  (`library/core/src/ptr/mod.rs:1596-1636`, same pin; see `execCoreCallOp`),
+  constructing `*const [T]` / `*mut [T]` carrying the data pointer's address
+  and provenance plus `len` metadata with no dereference, bounds, null, or
+  alignment checks.
 - `.ptrIsAligned mutability pointee` models `<*const T>::is_aligned` and
   `<*mut T>::is_aligned` (`library/core/src/ptr/const_ptr.rs:1332`,
   `library/core/src/ptr/mut_ptr.rs:1598`; see `execCoreCallOp`).
@@ -239,6 +265,21 @@ Every other external `Call` remains `.unsupported`.
   `<*mut T>::copy_from_nonoverlapping` (`mut_ptr.rs:1379`, reversed
   destination/source argument order; see `execPtrCopyNonoverlapping` and
   `execCoreContractOpInfallible`).
+- `.ptrRead mutability ty` models `core::ptr::read`, `<*const T>::read`, and
+  `<*mut T>::read` (`library/core/src/ptr/mod.rs:1694`, `const_ptr.rs:1166`,
+  `mut_ptr.rs:1258`; see `execCoreCallOp`).
+- `.ptrWrite ty` models `core::ptr::write` and `<*mut T>::write`
+  (`library/core/src/ptr/mod.rs:1910`, `mut_ptr.rs:1413`; see
+  `execCoreContractOpInfallible`).
+- `.ptrCopy srcMutability elem` models `core::ptr::copy`,
+  `<*const T>::copy_to`, and `<*mut T>::copy_to`
+  (`library/core/src/ptr/mod.rs:627`, `const_ptr.rs:1227`, `mut_ptr.rs:1319`),
+  and `.ptrCopyFrom elem` models `<*mut T>::copy_from` (`mut_ptr.rs:1359`,
+  reversed destination/source argument order; see `execPtrCopy` and
+  `execCoreContractOpInfallible`).
+- `.ptrSwap ty` models `core::ptr::swap` and `<*mut T>::swap`
+  (`library/core/src/ptr/mod.rs:1316`, `mut_ptr.rs:1508`; see `execPtrSwap`
+  and `execCoreContractOpInfallible`).
 - `.nonNullNewUnchecked pointee` models
   `core::ptr::NonNull::<T>::new_unchecked(ptr: *mut T)` on the `*mut T` model
   of `NonNull<T>` (`library/core/src/ptr/non_null.rs:230-239`, same pin; see
@@ -298,7 +339,9 @@ inductive CoreCallOp where
   | nonZeroNewUnchecked (width : IntWidth) (signed : Bool)
   | cmpMin (width : IntWidth) (signed : Bool)
   | cmpMax (width : IntWidth) (signed : Bool)
+  | cmpClamp (width : IntWidth) (signed : Bool)
   | memReplace (ty : MirTy)
+  | memSwap (ty : MirTy)
   | memSizeOf (ty : MirTy)
   | memZeroed (ty : MirTy)
   | memSizeOfVal (pointee : MirTy)
@@ -318,12 +361,30 @@ inductive CoreCallOp where
   | refIntOrdCmp (width : IntWidth) (signed : Bool)
   | unitPartialEq (isNe : Bool)
   | ptrAdd (mutability : Mutability) (pointee : MirTy)
+  | ptrOffset (mutability : Mutability) (pointee : MirTy)
+  | ptrSub (mutability : Mutability) (pointee : MirTy)
+  | ptrWrappingOffset (mutability : Mutability) (pointee : MirTy)
+  | ptrWrappingAdd (mutability : Mutability) (pointee : MirTy)
+  | ptrWrappingSub (mutability : Mutability) (pointee : MirTy)
+  | ptrByteOffset (mutability : Mutability) (pointee : MirTy)
+  | ptrByteAdd (mutability : Mutability) (pointee : MirTy)
+  | ptrByteSub (mutability : Mutability) (pointee : MirTy)
+  | ptrWrappingByteOffset (mutability : Mutability) (pointee : MirTy)
+  | ptrWrappingByteAdd (mutability : Mutability) (pointee : MirTy)
+  | ptrWrappingByteSub (mutability : Mutability) (pointee : MirTy)
   | ptrIsNull (mutability : Mutability) (pointee : MirTy)
+  | ptrNull (mutability : Mutability) (pointee : MirTy)
+  | ptrSliceFromRawParts (mutability : Mutability) (elem : MirTy)
   | ptrIsAligned (mutability : Mutability) (pointee : MirTy)
   | ptrReadUnaligned (mutability : Mutability) (ty : MirTy)
   | ptrWriteUnaligned (ty : MirTy)
   | ptrCopyNonoverlapping (srcMutability : Mutability) (elem : MirTy)
   | ptrCopyFromNonoverlapping (elem : MirTy)
+  | ptrRead (mutability : Mutability) (ty : MirTy)
+  | ptrWrite (ty : MirTy)
+  | ptrCopy (srcMutability : Mutability) (elem : MirTy)
+  | ptrCopyFrom (elem : MirTy)
+  | ptrSwap (ty : MirTy)
   | nonNullNewUnchecked (pointee : MirTy)
   | usizeUncheckedSub
   | intToLeBytes (width : IntWidth) (signed : Bool)

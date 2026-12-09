@@ -35,6 +35,95 @@ open Trusted.MirAst
 Profile v2 core and alloc contract call dispatch helpers.
 -/
 
+/-- Checked signed Rust `pointer::offset` in `m`: decodes signed `isize` count
+`countSv` via `decodeScalar`, delegating non-negative offsets to `ptrAddInMem`
+and negative offsets `-(k + 1)` to `ptrSubInMem` with magnitude `k + 1`.
+
+Models `<*const T>::offset`, `<*mut T>::offset`, `<*const T>::byte_offset`,
+and `<*mut T>::byte_offset` (`elemSize = 1`;
+`library/core/src/ptr/const_ptr.rs:349-405`, `mut_ptr.rs:352-410`,
+`rust-lang/rust` `f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1`). Because every
+live allocation has length strictly below `isizeMaxBytes` (`2^63`), a negative
+byte delta `>= 2^63` can never remain in bounds of an allocation (and is
+non-zero, so it is also UB without provenance); for ZSTs (`elemSize = 0`),
+`delta = 0 < isizeMaxBytes` succeeds even for `count = isize::MIN`. -/
+noncomputable def ptrOffsetInMem (m : MemoryState) (elemSize : Nat)
+    (p : PtrVal) (countSv : ScalarVal) : Except FaultKind PtrVal :=
+  if !IntWidth.beq countSv.width .isize || !countSv.signed then
+    .error .unsupported
+  else
+    match decodeScalar countSv with
+    | .ofNat n => ptrAddInMem m elemSize p n
+    | .negSucc k => ptrSubInMem m elemSize p (k + 1)
+
+/-- Shared dispatcher for sized element-stride raw-pointer arithmetic
+(`.ptrOffset`, `.ptrSub`, `.ptrWrappingOffset`, `.ptrWrappingAdd`,
+`.ptrWrappingSub`). Checks mutability, pointee/destination type agreement,
+sizedness, `isize`/`usize` signedness, and `layoutOfTyV2 pointee` with
+`lay.size < isizeMaxBytes` before invoking `step lay.size p countSv`. -/
+noncomputable def execPtrElemArith (reqMut : Mutability) (pointee : MirTy)
+    (wantSigned : Bool) (args : List (MirTy × Val)) (dstTy : MirTy)
+    (step : Nat → PtrVal → ScalarVal → Except FaultKind PtrVal) :
+    Except FaultKind Val :=
+  match args with
+  | [(.rawPtr argMut argPt, .ptr p), (.int .isize argSigned, .scalar countSv)] =>
+    if !Mutability.beq reqMut argMut || !MirTy.beq pointee argPt ||
+        !MirTy.beq dstTy (.rawPtr reqMut pointee) || isUnsizedTy pointee ||
+        argSigned != wantSigned || !IntWidth.beq p.width .isize ||
+        !IntWidth.beq countSv.width .isize ||
+        countSv.signed != wantSigned then
+      .error .unsupported
+    else
+      match layoutOfTyV2 pointee with
+      | none => .error .unsupported
+      | some ptLay =>
+        if !Nat.blt ptLay.size isizeMaxBytes then
+          .error .unsupported
+        else
+          match step ptLay.size p countSv with
+          | .error k => .error k
+          | .ok p' => .ok (.ptr p')
+  | _ => .error .unsupported
+
+/-- Shared dispatcher for byte-stride raw-pointer arithmetic (`.ptrByteOffset`,
+`.ptrByteAdd`, `.ptrByteSub`, `.ptrWrappingByteOffset`, `.ptrWrappingByteAdd`,
+`.ptrWrappingByteSub`). Admits both sized pointees (`Val.ptr`) and unsized
+`[T]` / `str` wide pointers (`Val.slicePtr`), preserving wide metadata as in
+`self.cast::<u8>().<op>(count).with_metadata_of(self)`
+(`library/core/src/ptr/const_ptr.rs:402-405,485-487,881-884,993-996,1073-1075,1152-1154`,
+`rust-lang/rust` `f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1`). -/
+noncomputable def execPtrByteArith (reqMut : Mutability) (pointee : MirTy)
+    (wantSigned : Bool) (args : List (MirTy × Val)) (dstTy : MirTy)
+    (step : PtrVal → ScalarVal → Except FaultKind PtrVal) :
+    Except FaultKind Val :=
+  match args with
+  | [(.rawPtr argMut argPt, argV), (.int .isize argSigned, .scalar countSv)] =>
+    if !Mutability.beq reqMut argMut || !MirTy.beq pointee argPt ||
+        !MirTy.beq dstTy (.rawPtr reqMut pointee) ||
+        !isSupportedV2LocalTy (.rawPtr reqMut pointee) ||
+        argSigned != wantSigned || !IntWidth.beq countSv.width .isize ||
+        countSv.signed != wantSigned then
+      .error .unsupported
+    else
+      match isUnsizedTy pointee, pointee, argV with
+      | false, _, .ptr p =>
+        if !IntWidth.beq p.width .isize then
+          .error .unsupported
+        else
+          match step p countSv with
+          | .error k => .error k
+          | .ok p' => .ok (.ptr p')
+      | true, .slice _, .slicePtr p len
+      | true, .str, .slicePtr p len =>
+        if !IntWidth.beq p.width .isize then
+          .error .unsupported
+        else
+          match step p countSv with
+          | .error k => .error k
+          | .ok p' => .ok (.slicePtr p' len)
+      | _, _, _ => .error .unsupported
+  | _ => .error .unsupported
+
 /-- Element-wise equality helper over two value lists using a fixed element
 comparator (factored out for structural recursion in `arrayValEqV2`). -/
 noncomputable def valEqListWith
@@ -168,6 +257,15 @@ signature, and any mismatch is `.unsupported`.
   `rust-lang/rust` `f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1`), UB when
   `idx >= len`.
 - `.ptrAdd`: see `ptrAddInMem`.
+- `.ptrOffset`, `.ptrSub`: checked signed/unsigned element-stride pointer
+  arithmetic via `ptrOffsetInMem` / `ptrSubInMem` (`execPtrElemArith`).
+- `.ptrWrappingOffset`, `.ptrWrappingAdd`, `.ptrWrappingSub`: modular 64-bit
+  element-stride wrapping pointer arithmetic preserving provenance without UB
+  via `ptrWrappingAdd` / `ptrWrappingSub` (`execPtrElemArith`).
+- `.ptrByteOffset`, `.ptrByteAdd`, `.ptrByteSub`, `.ptrWrappingByteOffset`,
+  `.ptrWrappingByteAdd`, `.ptrWrappingByteSub`: byte-stride (`elemSize = 1`)
+  variants for sized and unsized (`[T]` / `str`) raw pointers via
+  `execPtrByteArith`, preserving wide-pointer metadata.
 - `.ptrIsNull`: returns `true` iff a provenance-free pointer has offset `0`
   (considering only the data pointer for slice raw pointers), returns `false`
   for a pointer in bounds or one-past-the-end of a known allocation, and fails
@@ -182,6 +280,24 @@ signature, and any mismatch is `.unsupported`.
   > such pointers."
   > "To remain maximally conservative, we stop execution when we don't
   > know whether the pointer is null or not."
+- `.ptrNull`: returns the provenance-free zero-address thin raw pointer
+  `.ptr ⟨none, 0, .isize⟩` for any sized admitted pointee `pointee`
+  (`!isUnsizedTy pointee && isSupportedV2PointeeTy pointee`), performing no
+  memory access and never raising UB at construction time
+  (`library/core/src/ptr/mod.rs:1488-1519`, same pin):
+
+  > "pub const fn null<T: ?Sized + Thin>() -> *const T"
+  > "pub const fn null_mut<T: ?Sized + Thin>() -> *mut T"
+- `.ptrSliceFromRawParts`: takes `(data: *const/*mut elem, len: usize)` and
+  returns the wide raw slice pointer
+  `.slicePtr p (UInt64.ofNat lenSv.bits.toNat)` at `*const [elem]` /
+  `*mut [elem]` (`isSizedNoRefV2Ty elem`), preserving `data`'s exact address
+  and provenance and `len` metadata with no dereference, bounds, null, or
+  alignment check at construction time
+  (`library/core/src/ptr/mod.rs:1596-1636`, same pin):
+
+  > "pub const fn slice_from_raw_parts<T>(data: *const T, len: usize)"
+  > "pub const fn slice_from_raw_parts_mut<T>(data: *mut T, len: usize)"
 - `.ptrIsAligned`: checks `offset % 2^lay.alignLog2 == 0` for `alignLog2 = 0`
   or provenance-free pointers, and for provenance-bearing pointers checks
   `offset % 2^lay.alignLog2 == 0` only when `lay.alignLog2 ≤ a.alignLog2`,
@@ -209,6 +325,19 @@ signature, and any mismatch is `.unsupported`.
   > valid for reads/writes."
   > "`src` must be [valid] for reads."
   > "`src` must point to a properly initialized value of type `T`."
+- `.ptrRead`: aligned bitwise load (`core::ptr::read`, `<*const T>::read`,
+  `<*mut T>::read`, `library/core/src/ptr/mod.rs:41-44,1587-1598,1694-1735`,
+  `const_ptr.rs:1166-1171`, `mut_ptr.rs:1258-1263`, same pin). Reads
+  `lay.size` bytes at alignment `lay.alignLog2`, fails closed with
+  `.unsupported` if any read byte carries pointer provenance (`anyByteHasProv`),
+  and decodes a valid `ty` value (faulting `.undefined` on null, unaligned,
+  dead, out-of-bounds, uninitialized, or invalid bit patterns); for ZSTs,
+  requires proper alignment via `checkZeroByteCopyPtr` (allowing aligned null
+  pointers per `mod.rs:41,1591,1598,1731`) before decoding `[]`:
+
+  > "`src` must be [valid] for reads or `T` must be a ZST."
+  > "`src` must be properly aligned."
+  > "Note that even if `T` has size `0`, the pointer must be properly aligned."
 - `.usizeUncheckedSub`: UB exactly when `rhs > lhs`, which is the
   precondition of `usize::unchecked_sub`
   (`library/core/src/num/uint_macros.rs:1139-1146`, same pin):
@@ -413,6 +542,37 @@ noncomputable def execCoreCallOp (m : MemoryState) (op : CoreCallOp)
         match ptrAddInMem m lay.size p countSv.bits.toNat with
         | .error k => .error k
         | .ok p' => .ok (.ptr p')
+  | .ptrOffset reqMut pointee, args =>
+    execPtrElemArith reqMut pointee true args dstTy (ptrOffsetInMem m)
+  | .ptrSub reqMut pointee, args =>
+    execPtrElemArith reqMut pointee false args dstTy
+      (fun sz p sv => ptrSubInMem m sz p (truncateBits .isize sv.bits).toNat)
+  | .ptrWrappingOffset reqMut pointee, args =>
+    execPtrElemArith reqMut pointee true args dstTy
+      (fun sz p sv => .ok (ptrWrappingAdd sz p (truncateBits .isize sv.bits).toNat))
+  | .ptrWrappingAdd reqMut pointee, args =>
+    execPtrElemArith reqMut pointee false args dstTy
+      (fun sz p sv => .ok (ptrWrappingAdd sz p (truncateBits .isize sv.bits).toNat))
+  | .ptrWrappingSub reqMut pointee, args =>
+    execPtrElemArith reqMut pointee false args dstTy
+      (fun sz p sv => .ok (ptrWrappingSub sz p (truncateBits .isize sv.bits).toNat))
+  | .ptrByteOffset reqMut pointee, args =>
+    execPtrByteArith reqMut pointee true args dstTy (ptrOffsetInMem m 1)
+  | .ptrByteAdd reqMut pointee, args =>
+    execPtrByteArith reqMut pointee false args dstTy
+      (fun p sv => ptrAddInMem m 1 p (truncateBits .isize sv.bits).toNat)
+  | .ptrByteSub reqMut pointee, args =>
+    execPtrByteArith reqMut pointee false args dstTy
+      (fun p sv => ptrSubInMem m 1 p (truncateBits .isize sv.bits).toNat)
+  | .ptrWrappingByteOffset reqMut pointee, args =>
+    execPtrByteArith reqMut pointee true args dstTy
+      (fun p sv => .ok (ptrWrappingAdd 1 p (truncateBits .isize sv.bits).toNat))
+  | .ptrWrappingByteAdd reqMut pointee, args =>
+    execPtrByteArith reqMut pointee false args dstTy
+      (fun p sv => .ok (ptrWrappingAdd 1 p (truncateBits .isize sv.bits).toNat))
+  | .ptrWrappingByteSub reqMut pointee, args =>
+    execPtrByteArith reqMut pointee false args dstTy
+      (fun p sv => .ok (ptrWrappingSub 1 p (truncateBits .isize sv.bits).toNat))
   -- A provenance-free pointer is null iff its address offset is 0. A pointer
   -- carrying allocation provenance is guaranteed non-null while in bounds or
   -- one-past-the-end of a known allocation; unknown allocations or
@@ -445,6 +605,22 @@ noncomputable def execCoreCallOp (m : MemoryState) (op : CoreCallOp)
         | .slice _ => checkPtr p
         | _ => .error .unsupported
       | _, _ => .error .unsupported
+  | .ptrNull reqMut pointee, [] =>
+    if !MirTy.beq dstTy (.rawPtr reqMut pointee) || isUnsizedTy pointee ||
+        !isSupportedV2PointeeTy pointee then
+      .error .unsupported
+    else
+      .ok (.ptr ⟨none, 0, .isize⟩)
+  | .ptrSliceFromRawParts reqMut elem,
+      [(.rawPtr argMut argPt, .ptr p), (.int .isize false, .scalar lenSv)] =>
+    if !Mutability.beq reqMut argMut || !MirTy.beq elem argPt ||
+        !MirTy.beq dstTy (.rawPtr reqMut (.slice elem)) ||
+        isUnsizedTy elem || !isSizedNoRefV2Ty elem ||
+        !IntWidth.beq p.width .isize ||
+        !IntWidth.beq lenSv.width .isize || lenSv.signed || !lenSv.wf then
+      .error .unsupported
+    else
+      .ok (.slicePtr p (UInt64.ofNat lenSv.bits.toNat))
   -- Deterministic alignment check: fails closed with `.unsupported` when the
   -- pointer carries an allocation whose modeled `alignLog2` bound is smaller
   -- than `2^lay.alignLog2`, since a lower allocation alignment bound does not
@@ -517,6 +693,37 @@ noncomputable def execCoreCallOp (m : MemoryState) (op : CoreCallOp)
                 .error .unsupported
               else
                 match decodeValV2 profileV2TargetEndian ty bytes with
+                | .ok (some v) => .ok v
+                | .ok none => .error .undefined
+                | .error k => .error k
+  | .ptrRead reqMut ty, [(.rawPtr argMut argPt, .ptr p)] =>
+    if !Mutability.beq reqMut argMut || !MirTy.beq ty argPt ||
+        !MirTy.beq dstTy ty || isUnsizedTy ty ||
+        !isSupportedV2PointeeTy ty || !IntWidth.beq p.width .isize then
+      .error .unsupported
+    else
+      match layoutOfTyV2 ty with
+      | none => .error .unsupported
+      | some lay =>
+        if Nat.beq lay.size 0 then
+          match checkZeroByteCopyPtr m false lay.alignLog2 p with
+          | .error k => .error k
+          | .ok () =>
+            match decodeValV2 profileV2TargetEndian ty [] with
+            | .ok (some v) => .ok v
+            | .ok none => .error .undefined
+            | .error k => .error k
+        else
+          match p.allocId with
+          | none => .error .undefined
+          | some aid =>
+            match readBytes m ⟨aid, p.offsetBytes.toNat⟩ lay.size lay.alignLog2 with
+            | .error k => .error k
+            | .ok readBs =>
+              if anyByteHasProv readBs then
+                .error .unsupported
+              else
+                match decodeValV2 profileV2TargetEndian ty readBs with
                 | .ok (some v) => .ok v
                 | .ok none => .error .undefined
                 | .error k => .error k
@@ -738,12 +945,17 @@ noncomputable def execCoreCallWithMemOutcome (m : MemoryState)
   match op with
   | .sliceLen | .sliceGetUncheckedRangeTo | .sliceGetUncheckedRangeFrom
   | .sliceGetUncheckedRange | .sliceGetUncheckedIndex | .ptrAdd _ _
+  | .ptrOffset _ _ | .ptrSub _ _ | .ptrWrappingOffset _ _ | .ptrWrappingAdd _ _
+  | .ptrWrappingSub _ _ | .ptrByteOffset _ _ | .ptrByteAdd _ _
+  | .ptrByteSub _ _ | .ptrWrappingByteOffset _ _ | .ptrWrappingByteAdd _ _
+  | .ptrWrappingByteSub _ _
   | .intToBeBytes _ _ | .intFromBeBytes _ _ | .intToNeBytes _ _
   | .intFromNeBytes _ _ | .memZeroed _ | .memSizeOfVal _ | .memAlignOfVal _
   | .strAsBytes
   | .ptrCast _
   | .nonNullNewUnchecked _
-  | .ptrIsNull _ _ | .ptrIsAligned _ _ | .ptrReadUnaligned _ _
+  | .ptrIsNull _ _ | .ptrNull _ _ | .ptrSliceFromRawParts _ _
+  | .ptrIsAligned _ _ | .ptrReadUnaligned _ _ | .ptrRead _ _
   | .usizeUncheckedSub | .intToLeBytes _ _ | .intFromLeBytes _ _ | .memSizeOf _
   | .arrayEq _ _
   | .partialEqNe _ =>
@@ -763,8 +975,10 @@ noncomputable def execCoreCallWithMemOutcome (m : MemoryState)
   | .numIsPowerOfTwo _ | .nonZeroGet _ _ | .nonZeroNew _ _
   | .nonZeroNewUnchecked _ _
   | .numOverflowingAdd _ _ | .numOverflowingSub _ _ | .numOverflowingMul _ _
-  | .cmpMin _ _ | .cmpMax _ _ | .memReplace _ | .ptrWriteUnaligned _
-  | .ptrCopyNonoverlapping _ _ | .ptrCopyFromNonoverlapping _ | .optionIsSome _
+  | .cmpMin _ _ | .cmpMax _ _ | .cmpClamp _ _ | .memReplace _ | .memSwap _
+  | .ptrWriteUnaligned _
+  | .ptrCopyNonoverlapping _ _ | .ptrCopyFromNonoverlapping _ | .ptrWrite _
+  | .ptrCopy _ _ | .ptrCopyFrom _ | .ptrSwap _ | .optionIsSome _
   | .optionIsNone _ | .optionTake _ | .optionUnwrap _ | .tryBranchResult _ _
   | .tryBranchOption _ | .fromResidualResult _ _ | .fromResidualOption _
   | .defaultVal _ | .refIntPartialEq _ _ _ | .refIntOrdCmp _ _
@@ -950,7 +1164,7 @@ noncomputable def isPureValueCoreCallOpTb : CoreCallOp → Bool
   | .numReverseBits _ _ | .numToLe _ _ | .numFromLe _ _ | .numToBe _ _
   | .numFromBe _ _ | .numNextPowerOfTwo _ _
   | .numOverflowingAdd _ _ | .numOverflowingSub _ _ | .numOverflowingMul _ _
-  | .cmpMin _ _ | .cmpMax _ _ | .memSizeOf _ | .usizeUncheckedSub
+  | .cmpMin _ _ | .cmpMax _ _ | .cmpClamp _ _ | .memSizeOf _ | .usizeUncheckedSub
   | .intToLeBytes _ _ | .intFromLeBytes _ _ | .optionUnwrap _
   | .tryBranchResult _ _ | .tryBranchOption _
   | .fromResidualResult _ _ | .fromResidualOption _ | .panicAbort => true
@@ -1059,6 +1273,8 @@ noncomputable def execCoreCallTb (tmeta : TbTypeMeta) (dstId : LocalId)
               let tags2 := tbRecordValTags aid p.offsetBytes.toNat ty srcVal tSrc cleared
               (.ok oldVal mem2, oldTv, { st1 with mem := mem2, memTags := tags2 })
   | .ptrAdd _ _, _, t0 :: _ => execPure t0
+  | .ptrNull _ _, _, _ => execPure (.ptrTag Option.none)
+  | .ptrSliceFromRawParts _ _, _, t0 :: _ => execPure t0
   | .defaultVal _, _, _ =>
     if !tyHasRefV2 dstTy && !tyHasRawPtrTb dstTy then execPure .none
     else (.fault .unsupported, .none, st)

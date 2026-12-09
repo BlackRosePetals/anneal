@@ -1464,3 +1464,186 @@ fixture_module = "CoreContractsRefutations"
 theorem_name = "refute_core_contracts_num_endian_bits"
 sanity_module = "CoreContractsSanity"
 needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_mem_swap_endpoints_valid"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "`mem::swap` validates both `&mut T` endpoints (including owned heap buffers) before swapping"
+anchor = """
+    match refValidInMem m .mut ty (.ptr p1),
+        refValidInMem m .mut ty (.ptr p2) with"""
+replacement = """
+    match (Except.ok () : Except FaultKind Unit),
+        (Except.ok () : Except FaultKind Unit) with"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_mem_swap_endpoints_valid"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_mem_swap_ty_match"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "`CoreCallOp.memSwap` checks operand pointee types and unit destination type"
+anchor = """
+  | .memSwap ty, [(.ref .mut pt1, .ptr p1), (.ref .mut pt2, .ptr p2)] =>
+    if !MirTy.beq ty pt1 || !MirTy.beq ty pt2 || !MirTy.beq dstTy .unit then"""
+replacement = """
+  | .memSwap ty, [(.ref .mut pt1, .ptr p1), (.ref .mut pt2, .ptr p2)] =>
+    if false then"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_mem_swap_ty_match"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_mem_swap_spans_disjoint"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "`mem::swap` faults `.undefined` on same-location/overlapping `&mut T` or shared owned heap buffers"
+anchor = """
+          if !spansPairwiseDisjoint
+              (valueAccessSpansList m [.ref .mut ty, .ref .mut ty]
+                [.ptr p1, .ptr p2]) then
+            .error .undefined"""
+replacement = """
+          if false then
+            .error .undefined"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_mem_swap_spans_disjoint"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contracts_cmp_clamp_inverted_bounds_panics"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "CoreCallOp.cmpClamp returns .panicked when min > max"
+anchor = """
+    else if decide (decodeScalar hiSv < decodeScalar loSv) then
+      .panicked"""
+replacement = """
+    else if false then
+      .panicked"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contracts_cmp_clamp"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contracts_cmp_clamp_low_bound"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "CoreCallOp.cmpClamp clamps values below min up to min"
+anchor = """
+    else if decide (decodeScalar vSv < decodeScalar loSv) then
+      .ok (.scalar loSv) m"""
+replacement = """
+    else if false then
+      .ok (.scalar loSv) m"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contracts_cmp_clamp"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contracts_cmp_clamp_high_bound"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "CoreCallOp.cmpClamp clamps values above max down to max"
+anchor = """
+    else if decide (decodeScalar hiSv < decodeScalar vSv) then
+      .ok (.scalar hiSv) m"""
+replacement = """
+    else if false then
+      .ok (.scalar hiSv) m"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contracts_cmp_clamp"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contract_ptr_write_mut_dst"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "ptrWrite requires a mutable (*mut T) destination pointer"
+anchor = """
+  | .ptrWrite ty, [(.rawPtr argMut argPt, .ptr p), (valTy, v)] =>
+    if !Mutability.beq argMut .mut || !MirTy.beq ty argPt ||"""
+replacement = """
+  | .ptrWrite ty, [(.rawPtr _argMut argPt, .ptr p), (valTy, v)] =>
+    if !MirTy.beq ty argPt ||"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contract_ptr_write_copy_swap_guards"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contract_ptr_write_aligned"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "ptrWrite enforces pointee alignment (lay.alignLog2) rather than allowing unaligned writes"
+anchor = """
+              match writeBytes m ⟨aid, p.offsetBytes.toNat⟩ lay.alignLog2 writeBs with"""
+replacement = """
+              match writeBytes m ⟨aid, p.offsetBytes.toNat⟩ 0 writeBs with"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contract_ptr_write_copy_swap_guards"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contract_ptr_copy_prov_refused"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "execPtrCopy fails closed with .unsupported when any copied source byte carries pointer provenance"
+anchor = """
+          | .ok srcBytes =>
+            if anyByteHasProv srcBytes then
+              .error .unsupported"""
+replacement = """
+          | .ok srcBytes =>
+            if false then
+              .error .unsupported"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contract_ptr_write_copy_swap_guards"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contract_ptr_swap_mut_ptrs"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "ptrSwap requires both operands to be mutable (*mut T) raw pointers"
+anchor = """
+  | .ptrSwap ty,
+      [(.rawPtr xMut xPt, .ptr xPtr), (.rawPtr yMut yPt, .ptr yPtr)] =>
+    if !Mutability.beq xMut .mut || !Mutability.beq yMut .mut ||
+        !MirTy.beq ty xPt || !MirTy.beq ty yPt ||"""
+replacement = """
+  | .ptrSwap ty,
+      [(.rawPtr _xMut xPt, .ptr xPtr), (.rawPtr _yMut yPt, .ptr yPtr)] =>
+    if !MirTy.beq ty xPt || !MirTy.beq ty yPt ||"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contract_ptr_write_copy_swap_guards"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false
+
+[[guards]]
+guard_id = "core_contract_ptr_swap_prov_refused"
+target_file = "trusted/lean/Trusted/MirSemantics/CoreContracts.lean"
+target_module = "Trusted/MirSemantics/CoreContracts"
+description = "execPtrSwap fails closed with .unsupported when any swapped byte carries pointer provenance"
+anchor = """
+          | .ok xBytes, .ok yBytes =>
+            if anyByteHasProv xBytes || anyByteHasProv yBytes then
+              .error .unsupported"""
+replacement = """
+          | .ok xBytes, .ok yBytes =>
+            if false then
+              .error .unsupported"""
+fixture_module = "CoreContractsRefutations"
+theorem_name = "refute_core_contract_ptr_write_copy_swap_guards"
+sanity_module = "CoreContractsSanity"
+needs_wf_helper = false

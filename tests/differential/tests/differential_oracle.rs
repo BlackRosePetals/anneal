@@ -494,6 +494,8 @@ mod const_generic_adt_probes;
 mod drop_cleanup_abort_probes;
 #[path = "differential_oracle/float_scalar_probes.rs"]
 mod float_scalar_probes;
+#[path = "differential_oracle/mem_swap_cmp_probes.rs"]
+mod mem_swap_cmp_probes;
 #[path = "differential_oracle/non_null_probes.rs"]
 mod non_null_probes;
 #[path = "differential_oracle/num_rotate_probes.rs"]
@@ -504,10 +506,16 @@ mod num_saturating_endian_bits_probes;
 mod panic_fmt_abort_probes;
 #[path = "differential_oracle/prov_scalar_and_ptr_splice_probes.rs"]
 mod prov_scalar_and_ptr_splice_probes;
+#[path = "differential_oracle/ptr_arith_probes.rs"]
+mod ptr_arith_probes;
+#[path = "differential_oracle/ptr_null_and_slice_from_raw_parts_probes.rs"]
+mod ptr_null_and_slice_from_raw_parts_probes;
 #[path = "differential_oracle/ptr_or_ref_struct_probes.rs"]
 mod ptr_or_ref_struct_probes;
 #[path = "differential_oracle/ptr_read_unaligned_ctfe_litmus.rs"]
 mod ptr_read_unaligned_ctfe_litmus;
+#[path = "differential_oracle/ptr_rw_copy_swap_probes.rs"]
+mod ptr_rw_copy_swap_probes;
 #[path = "differential_oracle/raw_str_ptr_probes.rs"]
 mod raw_str_ptr_probes;
 #[path = "differential_oracle/ref_int_ord_cmp_probes.rs"]

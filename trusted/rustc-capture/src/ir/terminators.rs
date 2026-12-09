@@ -173,7 +173,11 @@ pub enum CoreCallOp {
     NumOverflowingMul(IntTy),
     CmpMin(IntTy),
     CmpMax(IntTy),
+    CmpClamp(IntTy),
     MemReplace {
+        ty: Ty,
+    },
+    MemSwap {
         ty: Ty,
     },
     MemSizeOf {
@@ -244,9 +248,66 @@ pub enum CoreCallOp {
         mutability: Mutability,
         pointee: Ty,
     },
+    PtrOffset {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrSub {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrWrappingOffset {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrWrappingAdd {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrWrappingSub {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrByteOffset {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrByteAdd {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrByteSub {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrWrappingByteOffset {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrWrappingByteAdd {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    PtrWrappingByteSub {
+        mutability: Mutability,
+        pointee: Ty,
+    },
     PtrIsNull {
         mutability: Mutability,
         pointee: Ty,
+    },
+    /// `core::ptr::null::<T>() -> *const T` (`.shared`) or
+    /// `core::ptr::null_mut::<T>() -> *mut T` (`.mut`).
+    PtrNull {
+        mutability: Mutability,
+        pointee: Ty,
+    },
+    /// `core::ptr::slice_from_raw_parts::<T>(data: *const T, len: usize) -> *const [T]`
+    /// (`.shared`) or `core::ptr::slice_from_raw_parts_mut::<T>(data: *mut T, len: usize) -> *mut [T]`
+    /// (`.mut`).
+    PtrSliceFromRawParts {
+        mutability: Mutability,
+        elem: Ty,
     },
     PtrIsAligned {
         mutability: Mutability,
@@ -265,6 +326,23 @@ pub enum CoreCallOp {
     },
     PtrCopyFromNonoverlapping {
         elem: Ty,
+    },
+    PtrRead {
+        mutability: Mutability,
+        ty: Ty,
+    },
+    PtrWrite {
+        ty: Ty,
+    },
+    PtrCopy {
+        src_mutability: Mutability,
+        elem: Ty,
+    },
+    PtrCopyFrom {
+        elem: Ty,
+    },
+    PtrSwap {
+        ty: Ty,
     },
     /// `core::ptr::NonNull::<T>::new_unchecked(ptr: *mut T)`, on the `*mut T`
     /// model of `NonNull<T>` (`extract::non_null_core_call_op`).
@@ -591,8 +669,20 @@ impl Terminator {
             Self::CoreCall { op, args, dst, .. } => {
                 let op_nodes = match op {
                     CoreCallOp::PtrAdd { pointee, .. }
+                    | CoreCallOp::PtrOffset { pointee, .. }
+                    | CoreCallOp::PtrSub { pointee, .. }
+                    | CoreCallOp::PtrWrappingOffset { pointee, .. }
+                    | CoreCallOp::PtrWrappingAdd { pointee, .. }
+                    | CoreCallOp::PtrWrappingSub { pointee, .. }
+                    | CoreCallOp::PtrByteOffset { pointee, .. }
+                    | CoreCallOp::PtrByteAdd { pointee, .. }
+                    | CoreCallOp::PtrByteSub { pointee, .. }
+                    | CoreCallOp::PtrWrappingByteOffset { pointee, .. }
+                    | CoreCallOp::PtrWrappingByteAdd { pointee, .. }
+                    | CoreCallOp::PtrWrappingByteSub { pointee, .. }
                     | CoreCallOp::MemSizeOfVal { pointee }
                     | CoreCallOp::PtrIsNull { pointee, .. }
+                    | CoreCallOp::PtrNull { pointee, .. }
                     | CoreCallOp::PtrIsAligned { pointee, .. }
                     | CoreCallOp::NonNullNewUnchecked { pointee }
                     | CoreCallOp::MemAlignOfVal { pointee }
@@ -603,14 +693,21 @@ impl Terminator {
                     | CoreCallOp::SliceSplitAt { elem, .. }
                     | CoreCallOp::PtrCopyNonoverlapping { elem, .. }
                     | CoreCallOp::PtrCopyFromNonoverlapping { elem }
+                    | CoreCallOp::PtrSliceFromRawParts { elem, .. }
+                    | CoreCallOp::PtrCopy { elem, .. }
+                    | CoreCallOp::PtrCopyFrom { elem }
                     | CoreCallOp::ArrayEq { elem, .. }
                     | CoreCallOp::VecNew { elem }
                     | CoreCallOp::VecWithCapacity { elem } => 1 + elem.ast_nodes(),
                     CoreCallOp::MemReplace { ty }
+                    | CoreCallOp::MemSwap { ty }
                     | CoreCallOp::MemSizeOf { ty }
                     | CoreCallOp::MemZeroed { ty }
                     | CoreCallOp::PtrReadUnaligned { ty, .. }
                     | CoreCallOp::PtrWriteUnaligned { ty }
+                    | CoreCallOp::PtrRead { ty, .. }
+                    | CoreCallOp::PtrWrite { ty }
+                    | CoreCallOp::PtrSwap { ty }
                     | CoreCallOp::PartialEqNe { ty }
                     | CoreCallOp::DefaultVal { ty }
                     | CoreCallOp::ScalarClone { ty } => 1 + ty.ast_nodes(),
@@ -663,6 +760,7 @@ impl Terminator {
                     | CoreCallOp::NumOverflowingMul(_)
                     | CoreCallOp::CmpMin(_)
                     | CoreCallOp::CmpMax(_)
+                    | CoreCallOp::CmpClamp(_)
                     | CoreCallOp::UsizeUncheckedSub
                     | CoreCallOp::IntToLeBytes { .. }
                     | CoreCallOp::IntFromLeBytes { .. }

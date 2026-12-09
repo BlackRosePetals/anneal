@@ -1796,6 +1796,10 @@ impl Body {
                         width: IntWidth::Isize,
                         signed: false,
                     });
+                    let isize_ty = Ty::Int(IntTy {
+                        width: IntWidth::Isize,
+                        signed: true,
+                    });
                     // `get_unchecked(&self, index: I) -> &I::Output` takes and
                     // returns shared integer slices; a `&mut [Int]` receiver
                     // reaches the call through a shared reborrow.
@@ -1874,6 +1878,108 @@ impl Body {
                                     pointee: Box::new(pointee.clone()),
                                 } => {}
                         (
+                            CoreCallOp::PtrOffset {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrWrappingOffset {
+                                mutability,
+                                pointee,
+                            },
+                            [Ty::RawPtr {
+                                mutability: arg_mut,
+                                pointee: arg_pt,
+                            }, count_ty],
+                        ) if arg_mut == mutability
+                            && **arg_pt == *pointee
+                            && pointee.is_sized()
+                            && *count_ty == isize_ty
+                            && dst_ty
+                                == Ty::RawPtr {
+                                    mutability: *mutability,
+                                    pointee: Box::new(pointee.clone()),
+                                } => {}
+                        (
+                            CoreCallOp::PtrSub {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrWrappingAdd {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrWrappingSub {
+                                mutability,
+                                pointee,
+                            },
+                            [Ty::RawPtr {
+                                mutability: arg_mut,
+                                pointee: arg_pt,
+                            }, count_ty],
+                        ) if arg_mut == mutability
+                            && **arg_pt == *pointee
+                            && pointee.is_sized()
+                            && *count_ty == usize_ty
+                            && dst_ty
+                                == Ty::RawPtr {
+                                    mutability: *mutability,
+                                    pointee: Box::new(pointee.clone()),
+                                } => {}
+                        (
+                            CoreCallOp::PtrByteOffset {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrWrappingByteOffset {
+                                mutability,
+                                pointee,
+                            },
+                            [Ty::RawPtr {
+                                mutability: arg_mut,
+                                pointee: arg_pt,
+                            }, count_ty],
+                        ) if arg_mut == mutability
+                            && **arg_pt == *pointee
+                            && (pointee.is_sized()
+                                || matches!(pointee, Ty::Slice { .. } | Ty::Str))
+                            && *count_ty == isize_ty
+                            && dst_ty
+                                == Ty::RawPtr {
+                                    mutability: *mutability,
+                                    pointee: Box::new(pointee.clone()),
+                                } => {}
+                        (
+                            CoreCallOp::PtrByteAdd {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrByteSub {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrWrappingByteAdd {
+                                mutability,
+                                pointee,
+                            }
+                            | CoreCallOp::PtrWrappingByteSub {
+                                mutability,
+                                pointee,
+                            },
+                            [Ty::RawPtr {
+                                mutability: arg_mut,
+                                pointee: arg_pt,
+                            }, count_ty],
+                        ) if arg_mut == mutability
+                            && **arg_pt == *pointee
+                            && (pointee.is_sized()
+                                || matches!(pointee, Ty::Slice { .. } | Ty::Str))
+                            && *count_ty == usize_ty
+                            && dst_ty
+                                == Ty::RawPtr {
+                                    mutability: *mutability,
+                                    pointee: Box::new(pointee.clone()),
+                                } => {}
+                        (
                             CoreCallOp::PtrIsNull {
                                 mutability,
                                 pointee,
@@ -1890,6 +1996,36 @@ impl Body {
                                     Ty::Slice { elem } if elem.is_sized_no_ref()
                                 ))
                             && dst_ty == Ty::Bool => {}
+                        (
+                            CoreCallOp::PtrNull {
+                                mutability,
+                                pointee,
+                            },
+                            [],
+                        ) if pointee.is_sized()
+                            && pointee.is_supported_v2_pointee()
+                            && dst_ty
+                                == Ty::RawPtr {
+                                    mutability: *mutability,
+                                    pointee: Box::new(pointee.clone()),
+                                } => {}
+                        (
+                            CoreCallOp::PtrSliceFromRawParts { mutability, elem },
+                            [Ty::RawPtr {
+                                mutability: arg_mut,
+                                pointee: arg_pt,
+                            }, len_ty],
+                        ) if arg_mut == mutability
+                            && **arg_pt == *elem
+                            && elem.is_sized_no_ref()
+                            && *len_ty == usize_ty
+                            && dst_ty
+                                == Ty::RawPtr {
+                                    mutability: *mutability,
+                                    pointee: Box::new(Ty::Slice {
+                                        elem: Box::new(elem.clone()),
+                                    }),
+                                } => {}
                         (
                             CoreCallOp::PtrIsAligned {
                                 mutability,
@@ -1959,6 +2095,76 @@ impl Body {
                             && elem.is_sized()
                             && elem.is_supported_v2_pointee()
                             && *count_ty == usize_ty
+                            && dst_ty == Ty::Unit => {}
+                        (
+                            CoreCallOp::PtrRead { mutability, ty },
+                            [Ty::RawPtr {
+                                mutability: arg_mut,
+                                pointee: arg_pt,
+                            }],
+                        ) if arg_mut == mutability
+                            && **arg_pt == *ty
+                            && ty.is_sized()
+                            && ty.is_supported_v2_pointee()
+                            && dst_ty == *ty => {}
+                        (
+                            CoreCallOp::PtrWrite { ty },
+                            [Ty::RawPtr {
+                                mutability: Mutability::Mut,
+                                pointee: arg_pt,
+                            }, val_ty],
+                        ) if **arg_pt == *ty
+                            && *val_ty == *ty
+                            && ty.is_sized()
+                            && ty.is_supported_v2_pointee()
+                            && dst_ty == Ty::Unit => {}
+                        (
+                            CoreCallOp::PtrCopy {
+                                src_mutability,
+                                elem,
+                            },
+                            [Ty::RawPtr {
+                                mutability: s_mut,
+                                pointee: s_pt,
+                            }, Ty::RawPtr {
+                                mutability: Mutability::Mut,
+                                pointee: d_pt,
+                            }, count_ty],
+                        ) if s_mut == src_mutability
+                            && **s_pt == *elem
+                            && **d_pt == *elem
+                            && elem.is_sized()
+                            && elem.is_supported_v2_pointee()
+                            && *count_ty == usize_ty
+                            && dst_ty == Ty::Unit => {}
+                        (
+                            CoreCallOp::PtrCopyFrom { elem },
+                            [Ty::RawPtr {
+                                mutability: Mutability::Mut,
+                                pointee: d_pt,
+                            }, Ty::RawPtr {
+                                mutability: Mutability::Shared,
+                                pointee: s_pt,
+                            }, count_ty],
+                        ) if **d_pt == *elem
+                            && **s_pt == *elem
+                            && elem.is_sized()
+                            && elem.is_supported_v2_pointee()
+                            && *count_ty == usize_ty
+                            && dst_ty == Ty::Unit => {}
+                        (
+                            CoreCallOp::PtrSwap { ty },
+                            [Ty::RawPtr {
+                                mutability: Mutability::Mut,
+                                pointee: x_pt,
+                            }, Ty::RawPtr {
+                                mutability: Mutability::Mut,
+                                pointee: y_pt,
+                            }],
+                        ) if **x_pt == *ty
+                            && **y_pt == *ty
+                            && ty.is_sized()
+                            && ty.is_supported_v2_pointee()
                             && dst_ty == Ty::Unit => {}
                         // `NonNull::new_unchecked(ptr: *mut T) -> NonNull<T>`
                         // on the `*mut T` model of `NonNull<T>`, for the
@@ -2224,6 +2430,11 @@ impl Body {
                         ) if *l_ty == Ty::Int(*ity)
                             && *r_ty == Ty::Int(*ity)
                             && dst_ty == Ty::Int(*ity) => {}
+                        (CoreCallOp::CmpClamp(ity), [v_ty, lo_ty, hi_ty])
+                            if *v_ty == Ty::Int(*ity)
+                                && *lo_ty == Ty::Int(*ity)
+                                && *hi_ty == Ty::Int(*ity)
+                                && dst_ty == Ty::Int(*ity) => {}
                         // `mem::replace` of plain sized data or of owned
                         // data, such as a payload enum or an `Option` that
                         // owns `Vec`/`Box` buffers
@@ -2239,6 +2450,25 @@ impl Body {
                             && **pointee == *ty
                             && *src_ty == *ty
                             && dst_ty == *ty => {}
+                        // `mem::swap` of plain sized data or of owned data
+                        // (`Trusted.MirSemantics.execMemSwap`); its operands
+                        // are checked below.
+                        (
+                            CoreCallOp::MemSwap { ty },
+                            [
+                                Ty::Ref {
+                                    mutability: Mutability::Mut,
+                                    pointee: pt1,
+                                },
+                                Ty::Ref {
+                                    mutability: Mutability::Mut,
+                                    pointee: pt2,
+                                },
+                            ],
+                        ) if (ty.is_sized_no_ref() || ty.is_owned_data())
+                            && **pt1 == *ty
+                            && **pt2 == *ty
+                            && dst_ty == Ty::Unit => {}
                         (CoreCallOp::MemSizeOf { ty }, [])
                             if ty.is_sized()
                                 && ty.is_supported_v2_local()
@@ -2613,15 +2843,37 @@ impl Body {
                                 ));
                             }
                         }
-                        CoreCallOp::OptionTake { .. } => check_move_disjoint(args, dst.local)?,
+                        CoreCallOp::MemSwap { .. } | CoreCallOp::OptionTake { .. } => {
+                            check_move_disjoint(args, dst.local)?
+                        }
                         CoreCallOp::PtrIsNull { .. }
+                        | CoreCallOp::PtrNull { .. }
+                        | CoreCallOp::PtrSliceFromRawParts { .. }
                         | CoreCallOp::PtrIsAligned { .. }
                         | CoreCallOp::PtrReadUnaligned { .. }
                         | CoreCallOp::PtrWriteUnaligned { .. }
+                        | CoreCallOp::PtrRead { .. }
+                        | CoreCallOp::PtrWrite { .. }
+                        | CoreCallOp::PtrCopy { .. }
+                        | CoreCallOp::PtrCopyFrom { .. }
+                        | CoreCallOp::PtrSwap { .. }
                         | CoreCallOp::PtrCopyNonoverlapping { .. }
                         | CoreCallOp::PtrCopyFromNonoverlapping { .. }
                         | CoreCallOp::NonNullNewUnchecked { .. }
                         | CoreCallOp::PtrCast { .. } => {
+                            check_move_definitely_disjoint(args, dst.local)?;
+                        }
+                        CoreCallOp::PtrOffset { .. }
+                        | CoreCallOp::PtrSub { .. }
+                        | CoreCallOp::PtrWrappingOffset { .. }
+                        | CoreCallOp::PtrWrappingAdd { .. }
+                        | CoreCallOp::PtrWrappingSub { .. }
+                        | CoreCallOp::PtrByteOffset { .. }
+                        | CoreCallOp::PtrByteAdd { .. }
+                        | CoreCallOp::PtrByteSub { .. }
+                        | CoreCallOp::PtrWrappingByteOffset { .. }
+                        | CoreCallOp::PtrWrappingByteAdd { .. }
+                        | CoreCallOp::PtrWrappingByteSub { .. } => {
                             check_move_definitely_disjoint(args, dst.local)?;
                         }
                         _ => {}
@@ -3316,14 +3568,33 @@ impl Body {
                 Terminator::CoreCall { op, args, dst, .. } => {
                     match op {
                         CoreCallOp::PtrAdd { pointee: ty, .. }
+                        | CoreCallOp::PtrOffset { pointee: ty, .. }
+                        | CoreCallOp::PtrSub { pointee: ty, .. }
+                        | CoreCallOp::PtrWrappingOffset { pointee: ty, .. }
+                        | CoreCallOp::PtrWrappingAdd { pointee: ty, .. }
+                        | CoreCallOp::PtrWrappingSub { pointee: ty, .. }
+                        | CoreCallOp::PtrByteOffset { pointee: ty, .. }
+                        | CoreCallOp::PtrByteAdd { pointee: ty, .. }
+                        | CoreCallOp::PtrByteSub { pointee: ty, .. }
+                        | CoreCallOp::PtrWrappingByteOffset { pointee: ty, .. }
+                        | CoreCallOp::PtrWrappingByteAdd { pointee: ty, .. }
+                        | CoreCallOp::PtrWrappingByteSub { pointee: ty, .. }
                         | CoreCallOp::PtrIsNull { pointee: ty, .. }
+                        | CoreCallOp::PtrNull { pointee: ty, .. }
+                        | CoreCallOp::PtrSliceFromRawParts { elem: ty, .. }
                         | CoreCallOp::PtrIsAligned { pointee: ty, .. }
                         | CoreCallOp::PtrReadUnaligned { ty, .. }
                         | CoreCallOp::PtrWriteUnaligned { ty }
                         | CoreCallOp::PtrCopyNonoverlapping { elem: ty, .. }
                         | CoreCallOp::PtrCopyFromNonoverlapping { elem: ty }
+                        | CoreCallOp::PtrRead { ty, .. }
+                        | CoreCallOp::PtrWrite { ty }
+                        | CoreCallOp::PtrCopy { elem: ty, .. }
+                        | CoreCallOp::PtrCopyFrom { elem: ty }
+                        | CoreCallOp::PtrSwap { ty }
                         | CoreCallOp::NonNullNewUnchecked { pointee: ty }
                         | CoreCallOp::MemReplace { ty }
+                        | CoreCallOp::MemSwap { ty }
                         | CoreCallOp::DefaultVal { ty }
                         | CoreCallOp::MemSizeOf { ty }
                         | CoreCallOp::MemZeroed { ty }
@@ -3389,6 +3660,7 @@ impl Body {
                         | CoreCallOp::NumOverflowingMul(_)
                         | CoreCallOp::CmpMin(_)
                         | CoreCallOp::CmpMax(_)
+                        | CoreCallOp::CmpClamp(_)
                         | CoreCallOp::UsizeUncheckedSub
                         | CoreCallOp::IntToLeBytes { .. }
                         | CoreCallOp::IntFromLeBytes { .. }

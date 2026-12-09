@@ -1107,4 +1107,155 @@ theorem refute_core_contracts_num_endian_bits :
       .ok (.scalar ⟨.i16, false, BitVec.ofNat 128 0x1234⟩, MemoryState.empty) :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+/-- Guard `core_mem_swap_endpoints_valid`: `mem::swap` validates both `&mut T`
+endpoints (including owned heap buffers) before swapping, so swapping a
+`Box<u8>` whose buffer dangles faults `.undefined`, while swapping a reference
+type remains `.unsupported`. -/
+theorem refute_core_mem_swap_endpoints_valid :
+    let liveBoxBytes : List AllocByte :=
+      match encodeValV2 profileV2TargetEndian (.box u8Ty)
+          (.boxPtr ⟨some 3, 0, .isize⟩ none) with
+      | .ok bs => bs
+      | .error _ => []
+    let deadBoxBytes : List AllocByte :=
+      match encodeValV2 profileV2TargetEndian (.box u8Ty)
+          (.boxPtr ⟨some 4, 0, .isize⟩ none) with
+      | .ok bs => bs
+      | .error _ => []
+    let danglingSwapMem : MemoryState :=
+      { allocations :=
+          [ { allocId := 1, alignLog2 := 3, mutability := .mut,
+              bytes := liveBoxBytes, live := true },
+            { allocId := 2, alignLog2 := 3, mutability := .mut,
+              bytes := deadBoxBytes, live := true },
+            { allocId := 3, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 7 none], live := true },
+            { allocId := 4, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 8 none], live := false } ],
+        nextAllocId := 5 }
+    execMemSwap danglingSwapMem (.box u8Ty)
+        ⟨some 1, 0, .isize⟩ ⟨some 2, 0, .isize⟩ = .error .undefined ∧
+    execMemSwap MemoryState.empty (.ref .shared u8Ty)
+        ⟨some 9, 0, .isize⟩ ⟨some 10, 0, .isize⟩ = .error .unsupported :=
+  ⟨rfl, rfl⟩
+
+/-- Guard `core_mem_swap_ty_match`: `CoreCallOp.memSwap` refuses mismatched
+operand pointee types or non-unit destinations with `.error .unsupported`. -/
+theorem refute_core_mem_swap_ty_match :
+    let u8PairMem : MemoryState :=
+      { allocations :=
+          [ { allocId := 1, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 10 none], live := true },
+            { allocId := 2, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 20 none], live := true } ],
+        nextAllocId := 3 }
+    execCoreContractOpInfallible u8PairMem (.memSwap u8Ty)
+        [(.ref .mut u8Ty, .ptr ⟨some 1, 0, .isize⟩),
+         (.ref .mut u8Ty, .ptr ⟨some 2, 0, .isize⟩)] .bool =
+      .error .unsupported :=
+  rfl
+
+/-- Guard `core_mem_swap_spans_disjoint`: `mem::swap` faults `.undefined` on
+same-location non-zero `&mut u8` swaps and on distinct `&mut Box<u8>` slots
+sharing the same heap buffer, while disjoint `&mut u8` swaps succeed and
+exchange the stored bytes. -/
+theorem refute_core_mem_swap_spans_disjoint :
+    let u8PairMem : MemoryState :=
+      { allocations :=
+          [ { allocId := 1, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 10 none], live := true },
+            { allocId := 2, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 20 none], live := true } ],
+        nextAllocId := 3 }
+    let sharedBoxBytes : List AllocByte :=
+      match encodeValV2 profileV2TargetEndian (.box u8Ty)
+          (.boxPtr ⟨some 3, 0, .isize⟩ none) with
+      | .ok bs => bs
+      | .error _ => []
+    let aliasBoxMem : MemoryState :=
+      { allocations :=
+          [ { allocId := 1, alignLog2 := 3, mutability := .mut,
+              bytes := sharedBoxBytes, live := true },
+            { allocId := 2, alignLog2 := 3, mutability := .mut,
+              bytes := sharedBoxBytes, live := true },
+            { allocId := 3, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 7 none], live := true } ],
+        nextAllocId := 4 }
+    execMemSwap u8PairMem u8Ty ⟨some 1, 0, .isize⟩ ⟨some 1, 0, .isize⟩ =
+      .error .undefined ∧
+    execMemSwap aliasBoxMem (.box u8Ty) ⟨some 1, 0, .isize⟩ ⟨some 2, 0, .isize⟩ =
+      .error .undefined ∧
+    (match execMemSwap u8PairMem u8Ty ⟨some 1, 0, .isize⟩ ⟨some 2, 0, .isize⟩ with
+     | .ok (.unit, m') =>
+       match loadIndirectV2 m' u8Ty ⟨1, 0⟩, loadIndirectV2 m' u8Ty ⟨2, 0⟩ with
+       | .ok (some (.scalar s1)), .ok (some (.scalar s2)) =>
+         Nat.beq s1.bits.toNat 20 && Nat.beq s2.bits.toNat 10
+       | _, _ => false
+     | _ => false) = true :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- Guards `core_contracts_cmp_clamp_inverted_bounds_panics`,
+`core_contracts_cmp_clamp_low_bound`, and
+`core_contracts_cmp_clamp_high_bound`: `CoreCallOp.cmpClamp` returns
+`.panicked` when `min > max`, clamps below `min` to `min`, and clamps above
+`max` to `max`. -/
+theorem refute_core_contracts_cmp_clamp :
+    let i8Ty : MirTy := .int .i8 true
+    let sNeg5 : ScalarVal := ⟨.i8, true, BitVec.ofNat 128 251⟩
+    let sNeg2 : ScalarVal := ⟨.i8, true, BitVec.ofNat 128 254⟩
+    let sPos1 : ScalarVal := ⟨.i8, true, BitVec.ofNat 128 1⟩
+    let sPos4 : ScalarVal := ⟨.i8, true, BitVec.ofNat 128 4⟩
+    (match execCoreContractOpOutcome MemoryState.empty (.cmpClamp .i8 true)
+        [(i8Ty, .scalar sPos1), (i8Ty, .scalar sPos4), (i8Ty, .scalar sNeg2)]
+        i8Ty with
+     | .panicked => True
+     | _ => False) ∧
+    (match execCoreContractOpOutcome MemoryState.empty (.cmpClamp .i8 true)
+        [(i8Ty, .scalar sNeg5), (i8Ty, .scalar sNeg2), (i8Ty, .scalar sPos1)]
+        i8Ty with
+     | .ok (.scalar sv) _ => Nat.beq sv.bits.toNat 254 = true
+     | _ => False) ∧
+    (match execCoreContractOpOutcome MemoryState.empty (.cmpClamp .i8 true)
+        [(i8Ty, .scalar sPos4), (i8Ty, .scalar sNeg2), (i8Ty, .scalar sPos1)]
+        i8Ty with
+     | .ok (.scalar sv) _ => Nat.beq sv.bits.toNat 1 = true
+     | _ => False) :=
+  ⟨trivial, rfl, rfl⟩
+
+/-- Guards `core_contract_ptr_write_mut_dst`, `core_contract_ptr_write_aligned`,
+`core_contract_ptr_copy_prov_refused`, `core_contract_ptr_swap_mut_ptrs`, and
+`core_contract_ptr_swap_prov_refused`: `ptrWrite` requires `*mut T` and pointee
+alignment, `ptrSwap` requires mutable raw pointers, and both `execPtrCopy` and
+`execPtrSwap` fail closed with `.unsupported` on provenance-bearing bytes. -/
+theorem refute_core_contract_ptr_write_copy_swap_guards :
+    let u8Ty : MirTy := .int .i8 false
+    let u32Ty : MirTy := .int .i32 false
+    let mem8 : MemoryState :=
+      { allocations :=
+          [ { allocId := 1, alignLog2 := 2, mutability := .mut,
+              bytes := [.init 1, .init 2, .init 3, .init 4,
+                        .init 5, .init 6, .init 7, .init 8], live := true } ],
+        nextAllocId := 2 }
+    let memProv : MemoryState :=
+      { allocations :=
+          [ { allocId := 1, alignLog2 := 0, mutability := .mut,
+              bytes := [.init 7 (some 99), .init 8], live := true } ],
+        nextAllocId := 2 }
+    let p0 : PtrVal := ⟨some 1, 0, .isize⟩
+    let p1 : PtrVal := ⟨some 1, 1, .isize⟩
+    let vByte : Val := .scalar ⟨.i8, false, BitVec.ofNat 128 9⟩
+    let vU32 : Val := .scalar ⟨.i32, false, BitVec.ofNat 128 0x12345678⟩
+    execCoreContractOpInfallible mem8 (.ptrWrite u8Ty)
+      [(.rawPtr .shared u8Ty, .ptr p0), (u8Ty, vByte)] .unit =
+      .error .unsupported ∧
+    execCoreContractOpInfallible mem8 (.ptrWrite u32Ty)
+      [(.rawPtr .mut u32Ty, .ptr p1), (u32Ty, vU32)] .unit =
+      .error .undefined ∧
+    execPtrCopy memProv u8Ty p0 p1 1 = .error .unsupported ∧
+    execCoreContractOpInfallible mem8 (.ptrSwap u8Ty)
+      [(.rawPtr .shared u8Ty, .ptr p0), (.rawPtr .mut u8Ty, .ptr p1)] .unit =
+      .error .unsupported ∧
+    execPtrSwap memProv u8Ty p0 p1 = .error .unsupported :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 end GuardMutation

@@ -13,13 +13,13 @@ use rustc_middle::ty::{self, TyCtxt, TypingEnv};
 use rustc_span::def_id::DefId;
 
 use crate::extract::Result;
-use crate::extract::types::ty;
+use crate::extract::types::{ty, ty_in};
 use crate::ir::{self, IntTy, IntWidth};
 
 use super::{
     core_or_alloc_def_path, is_global_allocator, is_nonnull_ptr_ty, non_null_core_call_op,
-    parse_core_num_impl_method, try_verify_sysroot_default_call, try_verify_sysroot_ord_cmp_call,
-    try_verify_sysroot_partial_eq_call,
+    parse_core_cmp_ord_int_clamp, parse_core_num_impl_method, try_verify_sysroot_default_call,
+    try_verify_sysroot_ord_cmp_call, try_verify_sysroot_partial_eq_call,
 };
 
 /// Verify that `rustc`'s computed layout for `raw_ty` is sized and agrees in
@@ -104,13 +104,26 @@ fn verify_pointee_v2_layout<'tcx>(
 ///   slices `[Int]`), or `usize` (over sized ref-free elements,
 ///   `SliceIndex<[T]>` in `library/core/src/slice/index.rs`);
 ///   `get_unchecked_mut` is not captured;
-/// - `<*const T>::{add, cast, is_null, is_aligned, read_unaligned,
-///   copy_to_nonoverlapping}`, `<*mut T>::{add, cast, is_null, is_aligned,
-///   read_unaligned, write_unaligned, copy_to_nonoverlapping,
-///   copy_from_nonoverlapping}`, and
-///   `core::ptr::{read_unaligned, write_unaligned, copy_nonoverlapping}` (`add`
-///   requires `T: Sized`; `cast::<U>` preserves address and provenance for
-///   thin-to-thin and wide-to-thin slice casts to a sized pointee `U`);
+/// - `<*const T>::{add, offset, sub, wrapping_offset, wrapping_add,
+///   wrapping_sub, byte_offset, byte_add, byte_sub, wrapping_byte_offset,
+///   wrapping_byte_add, wrapping_byte_sub, cast, is_null, is_aligned, read,
+///   read_unaligned, copy_to, copy_to_nonoverlapping}`, `<*mut T>::{add,
+///   offset, sub, wrapping_offset, wrapping_add, wrapping_sub, byte_offset,
+///   byte_add, byte_sub, wrapping_byte_offset, wrapping_byte_add,
+///   wrapping_byte_sub, cast, is_null, is_aligned, read, read_unaligned,
+///   write, write_unaligned, copy_to, copy_to_nonoverlapping, copy_from,
+///   copy_from_nonoverlapping, swap}`, `core::ptr::{null, null_mut}`,
+///   `core::ptr::{slice_from_raw_parts, slice_from_raw_parts_mut}`,
+///   `core::ptr::{read, read_unaligned, write, write_unaligned}`, and
+///   `core::ptr::{copy, copy_nonoverlapping, swap}` (element-stride arithmetic
+///   and `null`/`null_mut` require `T: Sized`, with matching Profile v2 layout
+///   for arithmetic; byte-stride arithmetic admits sized and unsized `[T]` /
+///   `str` pointees while preserving wide metadata;
+///   `slice_from_raw_parts{,_mut}` constructs `*const [T]` / `*mut [T]`
+///   preserving data address, provenance, and `len` metadata with no
+///   dereference or validity checks; `cast::<U>` preserves address and
+///   provenance for thin-to-thin and wide-to-thin slice casts to a sized
+///   pointee `U`);
 /// - `core::num` inherent integer methods `unchecked_sub` (`usize` only),
 ///   `is_multiple_of` / `next_multiple_of` / `div_ceil` / `next_power_of_two`
 ///   (unsigned), `checked_{add, mul, sub, shl}`, `saturating_{add, sub, mul}`,
@@ -118,7 +131,8 @@ fn verify_pointee_v2_layout<'tcx>(
 ///   `count_ones`, `trailing_zeros`, `count_zeros`, `swap_bytes`,
 ///   `reverse_bits`, `{to, from}_{le, be}`, `overflowing_{add, sub, mul}`,
 ///   `{to, from}_{le, be, ne}_bytes`;
-/// - `core::cmp::{min, max}` on integers, `core::mem::replace`,
+/// - `core::cmp::{min, max}` and `core::cmp::Ord::{min, max, clamp}` on
+///   primitive integers, `core::mem::{replace, swap}`,
 ///   `core::mem::size_of` (sized Profile v2 layout types),
 ///   `core::mem::zeroed` (sized non-heap-handle Profile v2 types; fails closed
 ///   with `.unsupported` on invalid all-zero values),
@@ -263,6 +277,9 @@ pub(in crate::extract) fn core_call_op<'tcx>(
             _ => Err(format!("unsupported core call `{path}`")),
         };
     }
+    if let Some(ity) = parse_core_cmp_ord_int_clamp(path.as_str()) {
+        return Ok(ir::CoreCallOp::CmpClamp(ity));
+    }
     if let Some(op) = non_null_core_call_op(tcx, &path, fn_args) {
         return op;
     }
@@ -355,17 +372,30 @@ pub(in crate::extract) fn core_call_op<'tcx>(
                 )),
             }
         }
-        "core::cmp::min" | "core::cmp::max" => {
+        "core::cmp::min"
+        | "core::cmp::max"
+        | "core::cmp::Ord::min"
+        | "core::cmp::Ord::max" => {
             let arg_ty = fn_args
                 .first()
                 .and_then(|a| a.as_type())
                 .ok_or_else(|| format!("missing type argument in {path}"))?;
             match ty(tcx, arg_ty)? {
-                ir::Ty::Int(ity) => Ok(if path == "core::cmp::min" {
+                ir::Ty::Int(ity) => Ok(if path.ends_with("::min") {
                     ir::CoreCallOp::CmpMin(ity)
                 } else {
                     ir::CoreCallOp::CmpMax(ity)
                 }),
+                other => Err(format!("unsupported {path} integer type {other:?}")),
+            }
+        }
+        "core::cmp::Ord::clamp" => {
+            let arg_ty = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing type argument in {path}"))?;
+            match ty(tcx, arg_ty)? {
+                ir::Ty::Int(ity) => Ok(ir::CoreCallOp::CmpClamp(ity)),
                 other => Err(format!("unsupported {path} integer type {other:?}")),
             }
         }
@@ -375,6 +405,15 @@ pub(in crate::extract) fn core_call_op<'tcx>(
                 .and_then(|a| a.as_type())
                 .ok_or_else(|| format!("missing type argument in {path}"))?;
             Ok(ir::CoreCallOp::MemReplace {
+                ty: ty(tcx, arg_ty)?,
+            })
+        }
+        "core::mem::swap" => {
+            let arg_ty = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing type argument in {path}"))?;
+            Ok(ir::CoreCallOp::MemSwap {
                 ty: ty(tcx, arg_ty)?,
             })
         }
@@ -595,6 +634,78 @@ pub(in crate::extract) fn core_call_op<'tcx>(
                 pointee: ty(tcx, pt)?,
             })
         }
+        "core::ptr::const_ptr::<impl *const T>::offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::offset"
+        | "core::ptr::const_ptr::<impl *const T>::sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::sub"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_offset"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_add"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_add"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_sub" => {
+            let mutability = if path.contains("mut_ptr") {
+                ir::Mutability::Mut
+            } else {
+                ir::Mutability::Shared
+            };
+            let pt = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing pointee type in {path}"))?;
+            let pointee = ty(tcx, pt)?;
+            verify_v2_layout_matches(tcx, typing_env, &path, pt, &pointee, "pointee")?;
+            let method = path.rsplit("::").next().unwrap_or("");
+            match method {
+                "offset" => Ok(ir::CoreCallOp::PtrOffset { mutability, pointee }),
+                "sub" => Ok(ir::CoreCallOp::PtrSub { mutability, pointee }),
+                "wrapping_offset" => {
+                    Ok(ir::CoreCallOp::PtrWrappingOffset { mutability, pointee })
+                }
+                "wrapping_add" => Ok(ir::CoreCallOp::PtrWrappingAdd { mutability, pointee }),
+                "wrapping_sub" => Ok(ir::CoreCallOp::PtrWrappingSub { mutability, pointee }),
+                _ => unreachable!("matched exact ptr element-arithmetic paths"),
+            }
+        }
+        "core::ptr::const_ptr::<impl *const T>::byte_offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::byte_offset"
+        | "core::ptr::const_ptr::<impl *const T>::byte_add"
+        | "core::ptr::mut_ptr::<impl *mut T>::byte_add"
+        | "core::ptr::const_ptr::<impl *const T>::byte_sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::byte_sub"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_byte_offset"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_byte_offset"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_byte_add"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_byte_add"
+        | "core::ptr::const_ptr::<impl *const T>::wrapping_byte_sub"
+        | "core::ptr::mut_ptr::<impl *mut T>::wrapping_byte_sub" => {
+            let mutability = if path.contains("mut_ptr") {
+                ir::Mutability::Mut
+            } else {
+                ir::Mutability::Shared
+            };
+            let pt = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing pointee type in {path}"))?;
+            let pointee = ty(tcx, pt)?;
+            let method = path.rsplit("::").next().unwrap_or("");
+            match method {
+                "byte_offset" => Ok(ir::CoreCallOp::PtrByteOffset { mutability, pointee }),
+                "byte_add" => Ok(ir::CoreCallOp::PtrByteAdd { mutability, pointee }),
+                "byte_sub" => Ok(ir::CoreCallOp::PtrByteSub { mutability, pointee }),
+                "wrapping_byte_offset" => {
+                    Ok(ir::CoreCallOp::PtrWrappingByteOffset { mutability, pointee })
+                }
+                "wrapping_byte_add" => {
+                    Ok(ir::CoreCallOp::PtrWrappingByteAdd { mutability, pointee })
+                }
+                "wrapping_byte_sub" => {
+                    Ok(ir::CoreCallOp::PtrWrappingByteSub { mutability, pointee })
+                }
+                _ => unreachable!("matched exact ptr byte-arithmetic paths"),
+            }
+        }
         "core::ptr::const_ptr::<impl *const T>::is_null"
         | "core::ptr::mut_ptr::<impl *mut T>::is_null" => {
             let mutability = if path.contains("mut_ptr") {
@@ -610,6 +721,39 @@ pub(in crate::extract) fn core_call_op<'tcx>(
                 mutability,
                 pointee: ty(tcx, pt)?,
             })
+        }
+        "core::ptr::null" | "core::ptr::null_mut" => {
+            let mutability = if path == "core::ptr::null_mut" {
+                ir::Mutability::Mut
+            } else {
+                ir::Mutability::Shared
+            };
+            let Some(pt) = fn_args.first().and_then(|a| a.as_type()).filter(|_| fn_args.len() == 1)
+            else {
+                return Err(format!("unexpected type arguments in {path}"));
+            };
+            let pointee = ty_in(tcx, pt, &mut Vec::new())?;
+            if !pointee.is_sized() || !pointee.is_supported_v2_pointee() {
+                return Err(format!("unsupported {path} pointee type {pointee:?}"));
+            }
+            Ok(ir::CoreCallOp::PtrNull { mutability, pointee })
+        }
+        "core::ptr::slice_from_raw_parts" | "core::ptr::slice_from_raw_parts_mut" => {
+            let mutability = if path == "core::ptr::slice_from_raw_parts_mut" {
+                ir::Mutability::Mut
+            } else {
+                ir::Mutability::Shared
+            };
+            let Some(elem_raw) =
+                fn_args.first().and_then(|a| a.as_type()).filter(|_| fn_args.len() == 1)
+            else {
+                return Err(format!("unexpected type arguments in {path}"));
+            };
+            let elem = ty_in(tcx, elem_raw, &mut Vec::new())?;
+            if !elem.is_sized_no_ref() {
+                return Err(format!("unsupported {path} slice element type {elem:?}"));
+            }
+            Ok(ir::CoreCallOp::PtrSliceFromRawParts { mutability, elem })
         }
         "core::ptr::const_ptr::<impl *const T>::is_aligned"
         | "core::ptr::mut_ptr::<impl *mut T>::is_aligned" => {
@@ -677,6 +821,67 @@ pub(in crate::extract) fn core_call_op<'tcx>(
                 .ok_or_else(|| format!("missing element type in {path}"))?;
             Ok(ir::CoreCallOp::PtrCopyFromNonoverlapping {
                 elem: verify_pointee_v2_layout(tcx, typing_env, elem_ty, &path)?,
+            })
+        }
+        "core::ptr::read"
+        | "core::ptr::const_ptr::<impl *const T>::read"
+        | "core::ptr::mut_ptr::<impl *mut T>::read" => {
+            let mutability = if path.contains("mut_ptr") {
+                ir::Mutability::Mut
+            } else {
+                ir::Mutability::Shared
+            };
+            let pt = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing pointee type in {path}"))?;
+            Ok(ir::CoreCallOp::PtrRead {
+                mutability,
+                ty: verify_pointee_v2_layout(tcx, typing_env, pt, &path)?,
+            })
+        }
+        "core::ptr::write" | "core::ptr::mut_ptr::<impl *mut T>::write" => {
+            let pt = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing pointee type in {path}"))?;
+            Ok(ir::CoreCallOp::PtrWrite {
+                ty: verify_pointee_v2_layout(tcx, typing_env, pt, &path)?,
+            })
+        }
+        "core::ptr::copy"
+        | "core::ptr::const_ptr::<impl *const T>::copy_to"
+        | "core::ptr::mut_ptr::<impl *mut T>::copy_to" => {
+            let src_mutability = if path.contains("mut_ptr") {
+                ir::Mutability::Mut
+            } else {
+                ir::Mutability::Shared
+            };
+            let elem_ty = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing element type in {path}"))?;
+            Ok(ir::CoreCallOp::PtrCopy {
+                src_mutability,
+                elem: verify_pointee_v2_layout(tcx, typing_env, elem_ty, &path)?,
+            })
+        }
+        "core::ptr::mut_ptr::<impl *mut T>::copy_from" => {
+            let elem_ty = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing element type in {path}"))?;
+            Ok(ir::CoreCallOp::PtrCopyFrom {
+                elem: verify_pointee_v2_layout(tcx, typing_env, elem_ty, &path)?,
+            })
+        }
+        "core::ptr::swap" | "core::ptr::mut_ptr::<impl *mut T>::swap" => {
+            let pt = fn_args
+                .first()
+                .and_then(|a| a.as_type())
+                .ok_or_else(|| format!("missing pointee type in {path}"))?;
+            Ok(ir::CoreCallOp::PtrSwap {
+                ty: verify_pointee_v2_layout(tcx, typing_env, pt, &path)?,
             })
         }
         "core::cmp::PartialEq::eq" => {
