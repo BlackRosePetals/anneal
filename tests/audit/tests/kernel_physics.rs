@@ -142,7 +142,11 @@ const ALLOWED_QUOT_SOUND_ENTRIES: &[(&str, &str)] = &[
 /// - `500 -> 503`: adding `&mut str`/range, uninhabited/overaligned enum, and
 ///   float negation/comparison semantics adds 3 `_sparseCasesOn` splitters
 ///   across the bundled theory (verified by `kernel_physics_census.lean`).
-const MAX_SPARSE_CASES_ON: usize = 503;
+/// - `503 -> 501`: adding `MirTy.fnDef`/`MirTy.fnPtr`/`MirTy.union_`,
+///   `Rvalue.aggregateUnion`/`Rvalue.aggregateRawPtr`, and function-pointer
+///   comparisons removes 2 `_sparseCasesOn` splitters net across the bundled
+///   theory (observed by `bundled_theory_kernel_physics_ratchet`).
+const MAX_SPARSE_CASES_ON: usize = 501;
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap().to_path_buf()
